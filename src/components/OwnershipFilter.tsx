@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { SharedBand } from '../lib/types';
 import { cx } from '../lib/format';
 
@@ -41,6 +41,9 @@ export default function OwnershipFilter({ value, bandId, items, onChange, onBand
     items.forEach((i) => i.shared_bands?.forEach((b) => byId.set(b.id, b.name)));
     return Array.from(byId, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }, [items]);
+  useEffect(() => {
+    if (bandId !== null && !bands.some((b) => b.id === bandId)) onBandChange(null);
+  }, [bandId, bands, onBandChange]);
   const scopes: OwnershipScope[] = includeOriginals ? ['all', 'mine', 'originals', 'shared'] : ['all', 'mine', 'shared'];
 
   return (
