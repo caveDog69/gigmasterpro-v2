@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CalendarDays, Camera, Copy, Download, KeyRound, MailCheck, RefreshCw, Save, Trash2, User as UserIcon } from 'lucide-react';
+import { CalendarDays, Camera, Copy, Download, KeyRound, MailCheck, RefreshCw, Save, Trash2, Upload, User as UserIcon } from 'lucide-react';
 import { api, API_BASE, downloadFile, errorMessage } from '../../lib/api';
 import type { Profile as ProfileT } from '../../lib/types';
 import { COMMITMENT_LEVELS, EXPERIENCE_LEVELS, GENRES, INSTRUMENTS, US_STATES } from '../../lib/constants';
@@ -7,9 +7,37 @@ import { cx } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import PasswordRules, { passwordValid } from '../../components/PasswordRules';
-import { Avatar, Field, PageHeader, PageLoader, Spinner, Toggle } from '../../components/ui';
+import { Avatar, ConfirmDialog, Field, PageHeader, PageLoader, Spinner, Toggle } from '../../components/ui';
 
 const MAX_AVATAR = 5 * 1024 * 1024;
+
+type ExportFile = { profile?: unknown; play_mode_settings?: unknown; songs?: unknown[]; setlists?: unknown[]; gigs?: unknown[] };
+type PendingImport = { fileName: string; data: ExportFile };
+interface ImportSummary {
+  profile: { updated: boolean; skipped_fields: string[] };
+  play_mode_settings: { updated: boolean };
+  songs: { inserted: number; skipped: number; invalid: number };
+  setlists: { inserted: number; invalid: number };
+  setlist_songs: { inserted: number; unresolved: number };
+  gigs: { inserted: number; invalid: number };
+  gig_setlists: { inserted: number; unresolved: number };
+  errors: { type: string; name: string; error: string }[];
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const listLength = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+
+function importMessage(s: ImportSummary): string {
+  let msg = `Imported ${plural(s.songs.inserted, 'song')}, ${plural(s.setlists.inserted, 'setlist')}, ${plural(s.gigs.inserted, 'gig')}`;
+  if (s.songs.skipped) msg += `; skipped ${plural(s.songs.skipped, 'duplicate')}`;
+  const invalid = s.songs.invalid + s.setlists.invalid + s.gigs.invalid;
+  if (invalid) msg += `; ${invalid} invalid item${invalid === 1 ? '' : 's'} not imported`;
+  const unresolved = s.setlist_songs.unresolved + s.gig_setlists.unresolved;
+  if (unresolved) msg += `; ${plural(unresolved, 'missing reference')}`;
+  if (s.profile.updated) msg += '; profile restored';
+  if (s.profile.skipped_fields.includes('username')) msg += ' (username kept: already taken)';
+  return `${msg}.`;
+}
 type Form = Omit<ProfileT, 'id' | 'avatar_url' | 'created_at' | 'updated_at' | 'calendar_token'>;
 
 function toForm(p: ProfileT): Form {
@@ -30,6 +58,10 @@ export default function Profile() {
   const [pw, setPw] = useState({ current: '', next: '' });
   const [pwSaving, setPwSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
+  const [importProfile, setImportProfile] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     document.title = 'Profile · GigMasterPro';
@@ -98,6 +130,42 @@ export default function Profile() {
 
   const resendVerification = () => api.post('/auth/resend-verification').then(() => toast.success('Verification email sent.')).catch((e) => toast.error(errorMessage(e)));
   const regenerateToken = () => api.post<ProfileT>('/profile/calendar-token').then((p) => { setProfile(p); toast.success('New calendar link created.'); }).catch((e) => toast.error(errorMessage(e)));
+  const pickImportFile = async (file: File | undefined) => {
+    if (importRef.current) importRef.current.value = '';
+    if (!file) return;
+    try {
+      const data: unknown = JSON.parse(await file.text());
+      if (!data || typeof data !== 'object' || Array.isArray(data) || !['profile', 'songs', 'setlists', 'gigs'].some((k) => k in data)) {
+        throw new Error('This file is not a GigMasterPro export.');
+      }
+      setImportProfile(false);
+      setPendingImport({ fileName: file.name, data: data as ExportFile });
+    } catch (e) {
+      toast.error(e instanceof SyntaxError ? 'That file is not valid JSON.' : errorMessage(e));
+    }
+  };
+
+  const runImport = async () => {
+    if (!pendingImport) return;
+    setImporting(true);
+    try {
+      const summary = await api.post<ImportSummary>('/import', { ...pendingImport.data, import_profile: importProfile });
+      const msg = importMessage(summary);
+      if (summary.errors.length || summary.setlist_songs.unresolved || summary.gig_setlists.unresolved) toast.info(msg, 9000);
+      else toast.success(msg);
+      if (summary.profile.updated) {
+        const p = await api.get<ProfileT>('/profile');
+        setProfile(p);
+        setForm(toForm(p));
+      }
+      setPendingImport(null);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const feedUrl = profile.calendar_token ? new URL(`${API_BASE}/calendar/${profile.calendar_token}.ics`, window.location.href).href : '';
   const toggleInstrument = (i: string) => set('instruments', form.instruments.includes(i) ? form.instruments.filter((x) => x !== i) : form.instruments.length >= 16 ? form.instruments : [...form.instruments, i]);
 
@@ -196,7 +264,34 @@ export default function Profile() {
             <button key={path} className="btn-secondary btn-sm" onClick={() => downloadFile(path, name).catch((e) => toast.error(errorMessage(e)))}>{label}</button>
           ))}
         </div>
+        <div className="border-t border-gray-800 pt-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-white"><Upload className="h-4 w-4 text-purple-400" /> Import data</h3>
+          <p className="mt-1 text-sm text-gray-400">Restore songs, setlists and gigs from a GigMasterPro JSON export. Songs you already have are skipped.</p>
+          <input ref={importRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => pickImportFile(e.target.files?.[0])} aria-label="Import data file" />
+          <button className="btn-secondary btn-sm mt-2" onClick={() => importRef.current?.click()} disabled={importing}><Upload className="h-3.5 w-3.5" /> Import data</button>
+        </div>
       </section>
+
+      <ConfirmDialog
+        open={!!pendingImport}
+        title="Import data?"
+        confirmLabel="Import"
+        busy={importing}
+        onCancel={() => !importing && setPendingImport(null)}
+        onConfirm={runImport}
+        body={pendingImport && (
+          <div className="space-y-3">
+            <p><span className="font-medium text-white">{pendingImport.fileName}</span> contains {plural(listLength(pendingImport.data.songs), 'song')}, {plural(listLength(pendingImport.data.setlists), 'setlist')} and {plural(listLength(pendingImport.data.gigs), 'gig')}.</p>
+            <p className="text-amber-300">Imported items are added to your existing data — nothing is replaced or deleted. Setlists and gigs are added even if you already have ones with the same name.</p>
+            {!!pendingImport.data.profile && (
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-purple-600" checked={importProfile} onChange={(e) => setImportProfile(e.target.checked)} disabled={importing} />
+                <span>Also restore profile details and Play Mode settings (overwrites your current profile fields)</span>
+              </label>
+            )}
+          </div>
+        )}
+      />
     </div>
   );
 }

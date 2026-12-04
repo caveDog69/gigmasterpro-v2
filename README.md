@@ -93,5 +93,6 @@ All endpoints are under `/api`. Every endpoint needs `Authorization: Bearer <tok
 | Notifications | `GET /notifications`, `GET /notifications/summary`, `PUT /notifications/read-all`, `PUT /notifications/{id}/read` |
 | Bands | `GET/POST /bands`, `GET/PUT/DELETE /bands/{id}`, `POST /bands/{id}/invitations`, `DELETE /bands/{id}/invitations/{id}`, `PUT/DELETE /bands/{id}/members/{userId}`, `POST /bands/{id}/{songs\|setlists\|gigs}`, `DELETE /bands/{id}/{type}/{itemId}`, `GET /band-invitations`, `PUT /band-invitations/{id}` |
 | Export | `GET /export` (JSON), `/export/songs.csv`, `/export/setlists.csv`, `/export/gigs.csv` |
+| Import | `POST /import` — body is a `/export` JSON file (+ optional `"import_profile": true`); adds songs (skipping duplicates), setlists and gigs, returns per-entity counts |
 
 The schema lives in `api/migrations/` and is applied in order by `api/lib/migrate.php`.
