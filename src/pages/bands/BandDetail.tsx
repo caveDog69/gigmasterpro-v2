@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Copy, ListMusic, LogOut, Music, Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import type { BandDetail as BandDetailT, BandMember, BandRole, BandShare, Gig, ProfileBrief, Setlist, Song } from '../../lib/types';
@@ -19,7 +19,10 @@ export default function BandDetail() {
   const navigate = useNavigate();
   const [band, setBand] = useState<BandDetailT | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<ShareType | 'members'>('songs');
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get('tab');
+  const tab: ShareType | 'members' = tabParam === 'setlists' || tabParam === 'gigs' || tabParam === 'members' ? tabParam : 'songs';
+  const setTab = (t: ShareType | 'members') => setParams(t === 'songs' ? {} : { tab: t }, { replace: true });
   const [inviteOpen, setInviteOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<ProfileBrief[]>([]);
