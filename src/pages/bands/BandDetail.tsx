@@ -6,7 +6,7 @@ import type { BandDetail as BandDetailT, BandMember, BandRole, BandShare, Gig, P
 import { formatDate, formatDuration, formatTime, formatTotal, relativeTime, cx } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { Avatar, ConfirmDialog, ErrorBanner, Field, Modal, PageLoader, StatusBadge, Toggle } from '../../components/ui';
+import { Avatar, ConfirmDialog, ErrorBanner, Field, Modal, PageLoader, SelectAllCheckbox, StatusBadge, Toggle } from '../../components/ui';
 import { ROLE_STYLE } from './BandsList';
 
 type ShareType = 'songs' | 'setlists' | 'gigs';
@@ -191,6 +191,10 @@ export default function BandDetail() {
       <Modal open={shareOpen} onClose={() => setShareOpen(false)} title={`Share ${tab} with ${band.name}`}>
         {!pickables ? <PageLoader /> : pickables.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">Everything is already shared, or you have no {tab} yet.{tab === 'songs' && ' Private songs can’t be shared.'}</p> : (
           <>
+            <div className="flex items-center justify-between border-b border-gray-800 pb-2">
+              <SelectAllCheckbox selected={picked.length} total={pickables.length} onChange={(all) => setPicked(all ? pickables.map((p) => p.id) : [])} label="" />
+              <span className="text-xs text-gray-500">{picked.length} of {pickables.length} selected</span>
+            </div>
             <ul className="max-h-80 divide-y divide-gray-800 overflow-y-auto">
               {pickables.map((p) => (
                 <li key={p.id}>

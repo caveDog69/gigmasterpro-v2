@@ -5,7 +5,7 @@ import { api, errorMessage } from '../../lib/api';
 import type { SearchResult } from '../../lib/types';
 import { formatDuration, parseDuration, cx } from '../../lib/format';
 import { useToast } from '../../contexts/ToastContext';
-import { PageHeader, Spinner, Toggle } from '../../components/ui';
+import { PageHeader, SelectAllCheckbox, Spinner, Toggle } from '../../components/ui';
 
 interface RawEntry { title: string; artist: string; key?: string; tempo?: string; duration?: string; genre?: string; notes?: string }
 type MatchStatus = 'matched' | 'ambiguous' | 'not_found';
@@ -127,6 +127,7 @@ export default function SongImport() {
   };
 
   const update = (rowId: number, patch: Partial<ReviewRow>) => setRows((rs) => rs?.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)) ?? null);
+  const updateMany = (rowIds: Set<number>, patch: Partial<ReviewRow>) => setRows((rs) => rs?.map((r) => (rowIds.has(r.rowId) ? { ...r, ...patch } : r)) ?? null);
 
   const doImport = async () => {
     if (!rows) return;
@@ -162,6 +163,7 @@ export default function SongImport() {
   };
 
   const counts = rows ? { matched: rows.filter((r) => r.status === 'matched').length, ambiguous: rows.filter((r) => r.status === 'ambiguous').length, not_found: rows.filter((r) => r.status === 'not_found').length } : null;
+  const visible = rows ? rows.filter((r) => filter === 'all' || r.status === filter) : [];
   const toImport = rows ? rows.filter((r) => r.include && !(skipDuplicates && r.duplicateId)).length : 0;
 
   return (
@@ -223,7 +225,7 @@ export default function SongImport() {
             <table className="w-full min-w-[760px] text-sm">
               <thead className="border-b border-gray-800 text-left text-xs uppercase tracking-wider text-gray-500">
                 <tr>
-                  <th className="w-10 px-3 py-3"><span className="sr-only">Include</span></th>
+                  <th className="w-10 px-3 py-3"><SelectAllCheckbox selected={visible.filter((r) => r.include).length} total={visible.length} onChange={(all) => updateMany(new Set(visible.map((r) => r.rowId)), { include: all })} /></th>
                   <th className="px-3 py-3 font-medium">Status</th>
                   <th className="px-3 py-3 font-medium">Title</th>
                   <th className="px-3 py-3 font-medium">Artist</th>
@@ -231,7 +233,7 @@ export default function SongImport() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-800">
-                {rows.filter((r) => filter === 'all' || r.status === filter).map((r) => {
+                {visible.map((r) => {
                   const S = STATUS_UI[r.status];
                   const dupSkipped = skipDuplicates && !!r.duplicateId;
                   return (
