@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Copy, ListMusic, LogOut, Music, Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import type { BandDetail as BandDetailT, BandMember, BandRole, BandShare, Gig, ProfileBrief, Setlist, Song } from '../../lib/types';
@@ -19,7 +19,10 @@ export default function BandDetail() {
   const navigate = useNavigate();
   const [band, setBand] = useState<BandDetailT | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<ShareType | 'members'>('songs');
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get('tab');
+  const tab: ShareType | 'members' = tabParam === 'setlists' || tabParam === 'gigs' || tabParam === 'members' ? tabParam : 'songs';
+  const setTab = (t: ShareType | 'members') => setParams(t === 'songs' ? {} : { tab: t }, { replace: true });
   const [inviteOpen, setInviteOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<ProfileBrief[]>([]);
@@ -97,6 +100,7 @@ export default function BandDetail() {
       <li key={s.share_id} className="flex items-center gap-3 px-5 py-3">
         <div className="min-w-0 flex-1">{main}</div>
         <span className="hidden text-right text-xs text-gray-500 sm:block">{s.user_id !== user.id && <>shared from {s.owner_name} · </>}by {s.added_by_name} · {relativeTime(s.shared_at)}</span>
+        {isAdmin && <Link to={`/${type}/edit/${s.id}`} className="btn-icon" aria-label={`Edit ${type.slice(0, -1)}`} title={`Edit ${type.slice(0, -1)}`}><Pencil className="h-4 w-4" /></Link>}
         {isAdmin && s.user_id !== user.id && <button className="btn-icon" aria-label={`Copy to my ${type}`} title={`Copy to my ${type}`} onClick={() => copyItem(s, type)}><Copy className="h-4 w-4" /></button>}
         {removable && <button className="btn-icon hover:text-red-400" aria-label="Remove from band" onClick={() => setConfirm({ title: 'Remove from band?', body: 'Members will no longer see this item. The original is not deleted.', label: 'Remove', run: () => api.del(`/bands/${id}/${type}/${s.id}`) })}><X className="h-4 w-4" /></button>}
       </li>

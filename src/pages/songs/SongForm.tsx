@@ -24,6 +24,10 @@ export default function SongForm() {
   const { id } = useParams();
   const editing = !!id;
   const navigate = useNavigate();
+  const goBack = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if ((window.history.state?.idx ?? 0) > 0) { e.preventDefault(); navigate(-1); }
+  };
   const toast = useToast();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [loading, setLoading] = useState(editing);
@@ -134,7 +138,7 @@ export default function SongForm() {
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto max-w-4xl">
-      <Link to="/songs" className="mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Songs</Link>
+      <Link to="/songs" onClick={goBack} className="mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Songs</Link>
       <PageHeader
         title={!editing ? 'Add a song' : canEdit ? 'Edit song' : 'View song'}
         icon={<Music className="h-5 w-5" />}
@@ -228,7 +232,7 @@ export default function SongForm() {
             <button type="button" className="btn-ghost text-red-400 hover:text-red-300" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete</button>
           ) : <span />}
           <div className="flex gap-2">
-            <Link to="/songs" className="btn-secondary">Cancel</Link>
+            <Link to="/songs" onClick={goBack} className="btn-secondary">Cancel</Link>
             {canEdit && <button className="btn-primary" disabled={saving}>{saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} {editing ? 'Save changes' : 'Add song'}</button>}
           </div>
         </div>

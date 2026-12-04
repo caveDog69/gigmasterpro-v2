@@ -12,10 +12,15 @@ export default function GigForm() {
   const { id } = useParams();
   const editing = !!id;
   const navigate = useNavigate();
+  const goBack = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if ((window.history.state?.idx ?? 0) > 0) { e.preventDefault(); navigate(-1); }
+  };
   const toast = useToast();
   const [setlists, setSetlists] = useState<Setlist[] | null>(null);
   const [f, setF] = useState({ name: '', venue: '', location: '', date_time: '', load_in_time: '', duration: '120', notes: '', payment: '', status: 'scheduled' as GigStatus });
   const [chosen, setChosen] = useState<number[]>([]);
+  const [attached, setAttached] = useState<Setlist[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -28,6 +33,7 @@ export default function GigForm() {
         if (g) {
           setF({ name: g.name, venue: g.venue ?? '', location: g.location ?? '', date_time: toLocalInput(g.date_time), load_in_time: toLocalInput(g.load_in_time), duration: String(g.duration || ''), notes: g.notes ?? '', payment: g.payment !== null ? String(g.payment) : '', status: g.status });
           setChosen((g.setlists ?? []).map((l) => l.setlist_id));
+          setAttached((g.setlists ?? []).map((l) => ({ ...l.setlist, song_count: l.setlist.songs.length })));
         }
       })
       .catch((e) => setError(errorMessage(e)));
@@ -59,11 +65,11 @@ export default function GigForm() {
 
   if (error) return <ErrorBanner message={error} />;
   if (!setlists) return <PageLoader />;
-  const byId = new Map(setlists.map((s) => [s.id, s]));
+  const byId = new Map([...attached, ...setlists].map((s) => [s.id, s]));
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto max-w-4xl">
-      <Link to={editing ? `/gigs/${id}` : '/gigs'} className="mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Back</Link>
+      <Link to={editing ? `/gigs/${id}` : '/gigs'} onClick={goBack} className="mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Back</Link>
       <PageHeader title={editing ? 'Edit gig' : 'Schedule a gig'} icon={<CalendarDays className="h-5 w-5" />} />
       <div className="space-y-6">
         <section className="card grid gap-4 p-5 sm:grid-cols-2">

@@ -13,6 +13,10 @@ export default function SetlistForm() {
   const { id } = useParams();
   const editing = !!id;
   const navigate = useNavigate();
+  const goBack = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if ((window.history.state?.idx ?? 0) > 0) { e.preventDefault(); navigate(-1); }
+  };
   const toast = useToast();
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [name, setName] = useState('');
@@ -82,7 +86,7 @@ export default function SetlistForm() {
 
   return (
     <form onSubmit={submit} noValidate>
-      <Link to={editing ? `/setlists/${id}` : '/setlists'} className="mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Back</Link>
+      <Link to={editing ? `/setlists/${id}` : '/setlists'} onClick={goBack} className="mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Back</Link>
       <PageHeader
         title={editing ? 'Edit setlist' : 'New setlist'}
         icon={<ListMusic className="h-5 w-5" />}
