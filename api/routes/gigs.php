@@ -37,13 +37,15 @@ function save_gig_setlists(int $gigId, $setlistIds): void
     }
     $ids = array_values(array_unique(array_map(static fn ($v) => (int) (is_array($v) ? ($v['setlist_id'] ?? 0) : $v), $setlistIds)));
     if ($ids) {
+        // New setlists must be visible to both the editor and the gig owner; existing links stay allowed.
+        $ownerId = (int) q_one('SELECT user_id FROM gigs WHERE id = ?', [$gigId])['user_id'];
         $allowed = q_all(
-            'SELECT st.id FROM setlists st WHERE st.id IN (' . in_placeholders($ids) . ') AND (' . visible_sql('setlist', 'st') . '
+            'SELECT st.id FROM setlists st WHERE st.id IN (' . in_placeholders($ids) . ') AND ((' . visible_sql('setlist', 'st') . ' AND ' . visible_sql('setlist', 'st', $ownerId) . ')
              OR EXISTS (SELECT 1 FROM gig_setlists gx WHERE gx.gig_id = ? AND gx.setlist_id = st.id))',
             array_merge($ids, [$gigId])
         );
         if (count($allowed) !== count($ids)) {
-            throw new HttpError(422, 'One or more setlists were not found.');
+            throw new HttpError(422, 'One or more setlists were not found, or the gig owner can\'t see them.');
         }
     }
     q('DELETE FROM gig_setlists WHERE gig_id = ?', [$gigId]);

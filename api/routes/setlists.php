@@ -23,14 +23,16 @@ function save_setlist_songs(int $setlistId, $entries): void
     }
     $ids = array_values(array_unique(array_map(static fn ($e) => (int) (is_array($e) ? ($e['song_id'] ?? 0) : $e), $entries)));
     if ($ids) {
+        // New songs must be visible to both the editor and the setlist owner, so band admins can't widen a song's audience.
         // Songs already in the setlist stay allowed so editors can keep entries they can't fully see (e.g. private songs).
+        $ownerId = (int) q_one('SELECT user_id FROM setlists WHERE id = ?', [$setlistId])['user_id'];
         $allowed = q_all(
-            'SELECT s.id FROM songs s WHERE s.id IN (' . in_placeholders($ids) . ') AND (' . visible_sql('song', 's') . '
+            'SELECT s.id FROM songs s WHERE s.id IN (' . in_placeholders($ids) . ') AND ((' . visible_sql('song', 's') . ' AND ' . visible_sql('song', 's', $ownerId) . ')
              OR EXISTS (SELECT 1 FROM setlist_songs sx WHERE sx.setlist_id = ? AND sx.song_id = s.id))',
             array_merge($ids, [$setlistId])
         );
         if (count($allowed) !== count($ids)) {
-            throw new HttpError(422, 'One or more songs were not found in your repertoire.');
+            throw new HttpError(422, 'One or more songs were not found, or the setlist owner can\'t see them.');
         }
     }
     q('DELETE FROM setlist_songs WHERE setlist_id = ?', [$setlistId]);
