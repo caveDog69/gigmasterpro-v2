@@ -115,6 +115,19 @@ const BOOL_FIELDS = ['is_public', 'is_original', 'is_read', 'can_edit'];
 const JSON_FIELDS = ['instruments', 'visible_fields'];
 const DATETIME_FIELDS = ['date_time', 'load_in_time', 'created_at', 'updated_at', 'last_message_at', 'joined_at', 'email_verified_at', 'expires_at', 'disabled_at', 'sent_at', 'accepted_at'];
 const NUMERIC_FIELDS = ['payment', 'latitude', 'longitude', 'distance_miles'];
+const SHARED_BANDS_SEP = "\x1e";
+
+/** Decodes shared_bands_sql() output into [{id, name}]. */
+function parse_shared_bands(?string $v): array
+{
+    if ($v === null || $v === '') {
+        return [];
+    }
+    return array_map(static function ($pair) {
+        [$id, $name] = array_pad(explode("\x1f", $pair, 2), 2, '');
+        return ['id' => (int) $id, 'name' => $name];
+    }, explode(SHARED_BANDS_SEP, $v));
+}
 
 /** Normalises DB rows for JSON output: ISO UTC datetimes, booleans, decoded JSON, numbers. */
 function out_row(?array $row): ?array
@@ -123,6 +136,10 @@ function out_row(?array $row): ?array
         return null;
     }
     foreach ($row as $k => $v) {
+        if ($k === 'shared_bands') {
+            $row[$k] = is_array($v) ? $v : parse_shared_bands($v);
+            continue;
+        }
         if ($v === null) {
             continue;
         }

@@ -7,6 +7,7 @@ import { GIG_STATUSES } from '../../lib/constants';
 import { formatDate, formatMoney, formatTime, cx } from '../../lib/format';
 import { useToast } from '../../contexts/ToastContext';
 import { EmptyState, ErrorBanner, PageHeader, PageLoader, StatusBadge } from '../../components/ui';
+import OwnershipFilter, { matchesOwnership, SharedViaChip, type OwnershipScope } from '../../components/OwnershipFilter';
 
 export default function GigsList() {
   const toast = useToast();
@@ -16,6 +17,8 @@ export default function GigsList() {
   const [gigs, setGigs] = useState<Gig[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [scope, setScope] = useState<OwnershipScope>('all');
+  const [bandId, setBandId] = useState<number | null>(null);
 
   const load = () => {
     setError(null);
@@ -34,10 +37,11 @@ export default function GigsList() {
       if (when === 'upcoming' && t < now) return false;
       if (when === 'past' && t >= now) return false;
       if (status && g.status !== status) return false;
+      if (!matchesOwnership(g, scope, bandId)) return false;
       return !q || [g.name, g.venue, g.location].some((v) => v?.toLowerCase().includes(q));
     });
     return list.sort((a, b) => (when === 'upcoming' ? a.date_time.localeCompare(b.date_time) : b.date_time.localeCompare(a.date_time)));
-  }, [gigs, when, status, search]);
+  }, [gigs, when, status, search, scope, bandId]);
 
   const copy = async (g: Gig) => {
     try {
@@ -69,7 +73,7 @@ export default function GigsList() {
         <EmptyState icon={<CalendarDays className="h-7 w-7" />} title="No gigs scheduled" body="Add your next show with venue, load-in, pay and setlists." action={<Link to="/gigs/new" className="btn-primary"><Plus className="h-4 w-4" /> Schedule a gig</Link>} />
       ) : (
         <>
-          <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
             <div className="flex rounded-lg bg-gray-800/70 p-1 text-sm">
               {(['upcoming', 'past', 'all'] as const).map((w) => (
                 <button key={w} onClick={() => setWhen(w)} className={cx('rounded-md px-3 py-1.5 font-medium capitalize', when === w ? 'bg-purple-600 text-white' : 'text-gray-400 hover:text-white')}>{w}</button>
@@ -80,6 +84,7 @@ export default function GigsList() {
                 <button key={s || 'any'} onClick={() => setParams(s ? { status: s } : {})} className={cx('rounded-full px-3 py-1 text-xs capitalize transition', status === s ? 'bg-purple-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700')}>{s || 'Any status'}</button>
               ))}
             </div>
+            <OwnershipFilter value={scope} bandId={bandId} items={gigs} onChange={setScope} onBandChange={setBandId} />
             <div className="relative lg:ml-auto lg:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
               <input className="input pl-9" placeholder="Search gigs…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search gigs" />
@@ -97,7 +102,7 @@ export default function GigsList() {
                       <span className="text-[10px] text-purple-300/70">{d.getFullYear()}</span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 font-semibold text-white"><span className="truncate">{g.name}</span>{g.is_owner === false && <span className="chip shrink-0 bg-purple-500/15 text-purple-300 ring-purple-500/30" title="Shared with a band you manage">from {g.owner_name}</span>}</p>
+                      <p className="flex items-center gap-2 font-semibold text-white"><span className="truncate">{g.name}</span>{g.is_owner === false && <span className="chip shrink-0 bg-purple-500/15 text-purple-300 ring-purple-500/30" title="Shared with a band you manage">from {g.owner_name}</span>}<SharedViaChip item={g} className="shrink-0" /></p>
                       <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
                         <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{formatDate(g.date_time)} · {formatTime(g.date_time)}</span>
                         {(g.venue || g.location) && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{[g.venue, g.location].filter(Boolean).join(', ')}</span>}

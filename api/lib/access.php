@@ -55,6 +55,25 @@ function admin_editable_sql(string $type, string $alias): string
     return '(' . str_replace(':viewer', (string) uid(), $sql) . ')';
 }
 
+/**
+ * SQL fragment: the bands (where the user is owner/admin) the row (alias.id) is shared with, as
+ * "id<US>name" pairs joined by <RS>; decoded to [{id, name}] by out_row(). GROUP_CONCAT keeps MariaDB 10.3 support.
+ */
+function shared_bands_sql(string $type, string $alias): string
+{
+    $map = [
+        'song' => ['band_songs', 'song_id'],
+        'setlist' => ['band_setlists', 'setlist_id'],
+        'gig' => ['band_gigs', 'gig_id'],
+    ];
+    [$table, $col] = $map[$type];
+    $uid = (string) uid();
+    return "(SELECT GROUP_CONCAT(CONCAT(b.id, CHAR(31), b.name) ORDER BY b.name SEPARATOR '" . SHARED_BANDS_SEP . "')
+             FROM {$table} bsx JOIN bands b ON b.id = bsx.band_id
+             JOIN band_members bms ON bms.band_id = bsx.band_id AND bms.user_id = {$uid} AND bms.role IN ('owner','admin')
+             WHERE bsx.{$col} = {$alias}.id" . ($type === 'song' ? " AND {$alias}.visibility <> 'private'" : '') . ')';
+}
+
 /** Loads a row the user owns or can edit as a band owner/admin, 404 otherwise. */
 function editable_or_404(string $table, string $type, int $id, string $label = 'Item'): array
 {

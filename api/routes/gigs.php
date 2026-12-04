@@ -181,7 +181,8 @@ return static function (Router $r): void {
         $order = query_param('upcoming') ? 'g.date_time ASC' : 'g.date_time DESC';
         $limit = (int) query_param('limit', 0);
         return array_map('mark_owner', out_rows(q_all(
-            "SELECT g.*, (SELECT COUNT(*) FROM gig_setlists gs WHERE gs.gig_id = g.id) AS setlist_count, p.display_name AS owner_name
+            "SELECT g.*, (SELECT COUNT(*) FROM gig_setlists gs WHERE gs.gig_id = g.id) AS setlist_count, p.display_name AS owner_name,
+             " . shared_bands_sql('gig', 'g') . " AS shared_bands
              FROM gigs g JOIN profiles p ON p.id = g.user_id WHERE {$where} ORDER BY {$order}" . ($limit > 0 ? ' LIMIT ' . min($limit, 100) : ''),
             $params
         )));
