@@ -32,9 +32,56 @@ function visible_sql(string $type, string $alias): string
              WHERE bx.{$col} = {$alias}.id AND bmx.user_id = :viewer)";
     if ($type === 'setlist') {
         $sql .= " OR EXISTS (SELECT 1 FROM gig_setlists gsx JOIN band_gigs bgx ON bgx.gig_id = gsx.gig_id
-                  JOIN band_members bmg ON bmg.band_id = bgx.band_id WHERE gsx.setlist_id = {$alias}.id AND bmg.user_id = :viewer)";
+                  JOIN band_members bmg ON bmg.band_id = bgx.band_id WHERE gsx.setlist_id = {$alias}.id AND bmg.user_id = :viewer)
+                  OR EXISTS (SELECT 1 FROM gig_setlists gso JOIN gigs gox ON gox.id = gso.gig_id WHERE gso.setlist_id = {$alias}.id AND gox.user_id = :viewer)";
     }
     return str_replace(':viewer', $viewer, $sql . ')');
+}
+
+/** SQL fragment: the row (alias.id) is shared with a band where the user is owner or admin. Others' private songs never match. */
+function admin_editable_sql(string $type, string $alias): string
+{
+    $map = [
+        'song' => ['band_songs', 'song_id'],
+        'setlist' => ['band_setlists', 'setlist_id'],
+        'gig' => ['band_gigs', 'gig_id'],
+    ];
+    [$table, $col] = $map[$type];
+    $sql = "EXISTS (SELECT 1 FROM {$table} bax JOIN band_members bmx ON bmx.band_id = bax.band_id
+             WHERE bax.{$col} = {$alias}.id AND bmx.user_id = :viewer AND bmx.role IN ('owner','admin'))";
+    if ($type === 'song') {
+        $sql = "{$alias}.visibility <> 'private' AND {$sql}";
+    }
+    return '(' . str_replace(':viewer', (string) uid(), $sql) . ')';
+}
+
+/** Loads a row the user owns or can edit as a band owner/admin, 404 otherwise. */
+function editable_or_404(string $table, string $type, int $id, string $label = 'Item'): array
+{
+    $row = q_one("SELECT t.* FROM {$table} t WHERE t.id = ? AND (t.user_id = ? OR " . admin_editable_sql($type, 't') . ')', [$id, uid()]);
+    if (!$row) {
+        throw new HttpError(404, "{$label} not found.");
+    }
+    return $row;
+}
+
+function can_edit_item(string $table, string $type, array $row): bool
+{
+    if ((int) $row['user_id'] === uid()) {
+        return true;
+    }
+    return (bool) q_val("SELECT 1 FROM {$table} t WHERE t.id = ? AND " . admin_editable_sql($type, 't'), [(int) $row['id']]);
+}
+
+function owner_display_name(int $userId): string
+{
+    return (string) q_val('SELECT display_name FROM profiles WHERE id = ?', [$userId]);
+}
+
+function mark_owner(array $row): array
+{
+    $row['is_owner'] = (int) $row['user_id'] === uid();
+    return $row;
 }
 
 /** Reduces someone else's private song to its title (and length, so set runtimes stay right). */

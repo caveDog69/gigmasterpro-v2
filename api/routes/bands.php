@@ -34,19 +34,19 @@ function band_detail(int $bandId): array
     ));
     $band['songs'] = array_map('band_share_out', q_all(
         'SELECT bs.id AS share_id, bs.added_by, bs.created_at AS shared_at, s.id, s.user_id, s.title, s.artist, s.`key`, s.tempo, s.duration, s.genre, s.guitar_tuning,
-                (s.lyrics IS NOT NULL AND s.lyrics <> \'\') AS has_lyrics, (s.chords IS NOT NULL AND s.chords <> \'\') AS has_chords, p.display_name AS added_by_name
-         FROM band_songs bs JOIN songs s ON s.id = bs.song_id JOIN profiles p ON p.id = bs.added_by WHERE bs.band_id = ? AND s.visibility <> \'private\' ORDER BY s.title',
+                (s.lyrics IS NOT NULL AND s.lyrics <> \'\') AS has_lyrics, (s.chords IS NOT NULL AND s.chords <> \'\') AS has_chords, p.display_name AS added_by_name, p2.display_name AS owner_name
+         FROM band_songs bs JOIN songs s ON s.id = bs.song_id JOIN profiles p ON p.id = bs.added_by JOIN profiles p2 ON p2.id = s.user_id WHERE bs.band_id = ? AND s.visibility <> \'private\' ORDER BY s.title',
         [$bandId]
     ));
     $band['setlists'] = array_map('band_share_out', q_all(
         'SELECT bs.id AS share_id, bs.added_by, bs.created_at AS shared_at, st.id, st.user_id, st.name, st.description, st.duration,
-                (SELECT COUNT(*) FROM setlist_songs ss WHERE ss.setlist_id = st.id) AS song_count, p.display_name AS added_by_name
-         FROM band_setlists bs JOIN setlists st ON st.id = bs.setlist_id JOIN profiles p ON p.id = bs.added_by WHERE bs.band_id = ? ORDER BY st.name',
+                (SELECT COUNT(*) FROM setlist_songs ss WHERE ss.setlist_id = st.id) AS song_count, p.display_name AS added_by_name, p2.display_name AS owner_name
+         FROM band_setlists bs JOIN setlists st ON st.id = bs.setlist_id JOIN profiles p ON p.id = bs.added_by JOIN profiles p2 ON p2.id = st.user_id WHERE bs.band_id = ? ORDER BY st.name',
         [$bandId]
     ));
     $band['gigs'] = array_map('band_share_out', q_all(
-        'SELECT bg.id AS share_id, bg.added_by, bg.created_at AS shared_at, g.id, g.user_id, g.name, g.venue, g.location, g.date_time, g.status, p.display_name AS added_by_name
-         FROM band_gigs bg JOIN gigs g ON g.id = bg.gig_id JOIN profiles p ON p.id = bg.added_by WHERE bg.band_id = ? ORDER BY g.date_time DESC',
+        'SELECT bg.id AS share_id, bg.added_by, bg.created_at AS shared_at, g.id, g.user_id, g.name, g.venue, g.location, g.date_time, g.status, p.display_name AS added_by_name, p2.display_name AS owner_name
+         FROM band_gigs bg JOIN gigs g ON g.id = bg.gig_id JOIN profiles p ON p.id = bg.added_by JOIN profiles p2 ON p2.id = g.user_id WHERE bg.band_id = ? ORDER BY g.date_time DESC',
         [$bandId]
     ));
     $band['invitations'] = in_array($membership['role'], ['owner', 'admin'], true) ? array_map(static function ($row) {

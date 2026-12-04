@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Music, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Music, Save, Trash2 } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import type { SearchResult, Song, SongVisibility } from '../../lib/types';
 import { GENRES, KEY_OPTIONS, SONG_VISIBILITY, TUNINGS } from '../../lib/constants';
@@ -32,19 +32,24 @@ export default function SongForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tab, setTab] = useState<'lyrics' | 'chords'>('lyrics');
+  const [access, setAccess] = useState<Pick<Song, 'is_owner' | 'can_edit' | 'owner_name'>>({ is_owner: true, can_edit: true });
+  const isOwner = access.is_owner !== false;
+  const canEdit = isOwner || !!access.can_edit;
 
   useEffect(() => {
     document.title = `${editing ? 'Edit' : 'Add'} song · GigMasterPro`;
     if (!editing) return;
     api
       .get<Song>(`/songs/${id}`)
-      .then((s) =>
+      .then((s) => {
+        setAccess({ is_owner: s.is_owner, can_edit: s.can_edit, owner_name: s.owner_name });
+        if (s.is_owner === false && !s.can_edit) document.title = 'View song · GigMasterPro';
         setForm({
           title: s.title, artist: s.artist, album: s.album, release_date: s.release_date ?? '', key: s.key, tempo: String(s.tempo),
           duration: s.duration ? formatDuration(s.duration) : '', genre: s.genre, guitar_tuning: s.guitar_tuning, lyrics: s.lyrics ?? '',
           chords: s.chords ?? '', notes: s.notes ?? '', is_original: s.is_original, visibility: s.visibility ?? 'bands', lrclib_id: null,
-        }),
-      )
+        });
+      })
       .catch((e) => setLoadError(errorMessage(e)))
       .finally(() => setLoading(false));
   }, [id, editing]);
@@ -90,7 +95,8 @@ export default function SongForm() {
     setErrors(e);
     if (Object.keys(e).length) return;
     setSaving(true);
-    const payload = { ...form, tempo: form.tempo ? Number(form.tempo) : 120, duration: parseDuration(form.duration) ?? 0, release_date: form.release_date || null };
+    const { visibility, ...rest } = form;
+    const payload = { ...rest, ...(isOwner ? { visibility } : {}), tempo: form.tempo ? Number(form.tempo) : 120, duration: parseDuration(form.duration) ?? 0, release_date: form.release_date || null };
     try {
       if (editing) await api.put(`/songs/${id}`, payload);
       else await api.post('/songs', payload);
@@ -100,6 +106,16 @@ export default function SongForm() {
       toast.error(errorMessage(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const copy = async () => {
+    try {
+      const c = await api.post<Song>(`/songs/${id}/copy`);
+      toast.success('Copied to your songs.');
+      navigate(`/songs/edit/${c.id}`);
+    } catch (e) {
+      toast.error(errorMessage(e));
     }
   };
 
@@ -119,13 +135,19 @@ export default function SongForm() {
   return (
     <form onSubmit={submit} noValidate className="mx-auto max-w-4xl">
       <Link to="/songs" className="mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Songs</Link>
-      <PageHeader title={editing ? 'Edit song' : 'Add a song'} icon={<Music className="h-5 w-5" />} />
+      <PageHeader
+        title={!editing ? 'Add a song' : canEdit ? 'Edit song' : 'View song'}
+        icon={<Music className="h-5 w-5" />}
+        subtitle={!isOwner && access.owner_name ? `From ${access.owner_name}'s repertoire${canEdit ? ' — changes are saved to their song' : ''}` : undefined}
+        actions={!isOwner ? <button type="button" className="btn-secondary" onClick={copy}><Copy className="h-4 w-4" /> Copy to my songs</button> : undefined}
+      />
       <div className="space-y-6">
         {!editing && (
           <div className="card p-5">
             <SongSearch onSelect={applyResult} />
           </div>
         )}
+        <fieldset disabled={!canEdit} className="contents">
         <section className="card grid gap-4 p-5 sm:grid-cols-2" aria-label="Song details">
           <Field label="Title *" htmlFor="title" error={errors.title}>
             <input id="title" className="input" value={form.title} onChange={(e) => set('title', e.target.value)} maxLength={255} required />
@@ -163,8 +185,8 @@ export default function SongForm() {
             <input id="tuning" className="input" list="tunings" value={form.guitar_tuning} onChange={(e) => set('guitar_tuning', e.target.value)} maxLength={100} />
             <datalist id="tunings">{TUNINGS.map((t) => <option key={t} value={t} />)}</datalist>
           </Field>
-          <Field label="Who can see this song" htmlFor="visibility" hint={SONG_VISIBILITY.find((v) => v.value === form.visibility)?.hint} className="sm:col-span-2">
-            <select id="visibility" className="input sm:w-1/2" value={form.visibility} onChange={(e) => set('visibility', e.target.value as SongVisibility)}>
+          <Field label="Who can see this song" htmlFor="visibility" hint={isOwner ? SONG_VISIBILITY.find((v) => v.value === form.visibility)?.hint : `Only ${access.owner_name ?? 'the owner'} can change who sees this song.`} className="sm:col-span-2">
+            <select id="visibility" className="input sm:w-1/2" value={form.visibility} onChange={(e) => set('visibility', e.target.value as SongVisibility)} disabled={!isOwner}>
               {SONG_VISIBILITY.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
             </select>
           </Field>
@@ -172,6 +194,7 @@ export default function SongForm() {
             <Toggle checked={form.is_original} onChange={(v) => set('is_original', v)} label="Original song" description="Originals and private songs are not added to the shared catalog." />
           </div>
         </section>
+        </fieldset>
 
         <section className="card p-5" aria-label="Lyrics and chords">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -180,37 +203,37 @@ export default function SongForm() {
                 <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-md px-4 py-1.5 font-medium capitalize ${tab === t ? 'bg-purple-600 text-white' : 'text-gray-400 hover:text-white'}`}>{t}</button>
               ))}
             </div>
-            <div className="flex items-center gap-2 text-xs text-gray-400">
+            {canEdit && <div className="flex items-center gap-2 text-xs text-gray-400">
               Transpose
               <button type="button" className="btn-secondary btn-sm" onClick={() => transpose(-1)} aria-label="Transpose down a semitone">−1</button>
               <button type="button" className="btn-secondary btn-sm" onClick={() => transpose(1)} aria-label="Transpose up a semitone">+1</button>
-            </div>
+            </div>}
           </div>
           {tab === 'lyrics' ? (
-            <textarea className="input min-h-[320px] font-mono leading-relaxed" value={form.lyrics} onChange={(e) => set('lyrics', e.target.value)} placeholder="Paste or type the lyrics…" aria-label="Lyrics" />
+            <textarea className="input min-h-[320px] font-mono leading-relaxed" readOnly={!canEdit} value={form.lyrics} onChange={(e) => set('lyrics', e.target.value)} placeholder="Paste or type the lyrics…" aria-label="Lyrics" />
           ) : (
-            <textarea className="input min-h-[320px] font-mono leading-relaxed" value={form.chords} onChange={(e) => set('chords', e.target.value)} placeholder={'Chord chart, e.g.\nG        C        G        D\nHey, where did we go…'} aria-label="Chords" />
+            <textarea className="input min-h-[320px] font-mono leading-relaxed" readOnly={!canEdit} value={form.chords} onChange={(e) => set('chords', e.target.value)} placeholder={'Chord chart, e.g.\nG        C        G        D\nHey, where did we go…'} aria-label="Chords" />
           )}
-          <p className="mt-2 text-xs text-gray-500">Transposing shifts the key and any chord lines or [bracketed] chords in both tabs.</p>
+          {canEdit && <p className="mt-2 text-xs text-gray-500">Transposing shifts the key and any chord lines or [bracketed] chords in both tabs.</p>}
         </section>
 
         <section className="card p-5">
           <Field label="Performance notes" htmlFor="notes" hint="Cues, arrangement notes, who takes the solo…">
-            <textarea id="notes" className="input min-h-[100px]" value={form.notes} onChange={(e) => set('notes', e.target.value)} />
+            <textarea id="notes" className="input min-h-[100px]" value={form.notes} onChange={(e) => set('notes', e.target.value)} readOnly={!canEdit} />
           </Field>
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {editing ? (
+          {editing && canEdit ? (
             <button type="button" className="btn-ghost text-red-400 hover:text-red-300" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete</button>
           ) : <span />}
           <div className="flex gap-2">
             <Link to="/songs" className="btn-secondary">Cancel</Link>
-            <button className="btn-primary" disabled={saving}>{saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} {editing ? 'Save changes' : 'Add song'}</button>
+            {canEdit && <button className="btn-primary" disabled={saving}>{saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} {editing ? 'Save changes' : 'Add song'}</button>}
           </div>
         </div>
       </div>
-      <ConfirmDialog open={confirmDelete} title="Delete song?" body="This removes the song from your repertoire and all setlists." onCancel={() => setConfirmDelete(false)} onConfirm={remove} />
+      <ConfirmDialog open={confirmDelete} title="Delete song?" body={isOwner ? 'This removes the song from your repertoire and all setlists.' : `This deletes ${access.owner_name}'s song for everyone and removes it from all setlists.`} onCancel={() => setConfirmDelete(false)} onConfirm={remove} />
     </form>
   );
 }

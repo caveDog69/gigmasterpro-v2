@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Clock, FileDown, ListMusic, Pencil, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, Clock, Copy, FileDown, ListMusic, Pencil, Printer, Trash2 } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import type { Setlist } from '../../lib/types';
 import { formatDuration, formatTotal } from '../../lib/format';
@@ -23,6 +23,7 @@ export default function SetlistDetail() {
   if (error) return <ErrorBanner message={error} />;
   if (!setlist) return <PageLoader />;
   const entries = setlist.songs ?? [];
+  const canEdit = !!(setlist.is_owner || setlist.can_edit);
 
   const pdf = () =>
     exportSetlistPdf(setlist.name, [setlist.description ?? '', `${entries.length} songs · ${formatTotal(setlist.duration)}`], [{ songs: entries.map((e) => ({ ...e.song, notes: e.notes || e.song.notes })) }], `${setlist.name}.pdf`).catch((e) => toast.error(errorMessage(e)));
@@ -37,24 +38,35 @@ export default function SetlistDetail() {
     }
   };
 
+  const copy = async () => {
+    try {
+      const c = await api.post<Setlist>(`/setlists/${id}/copy`);
+      toast.success('Copied to your setlists.');
+      navigate(`/setlists/${c.id}`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
   return (
     <div>
       <Link to="/setlists" className="no-print mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Setlists</Link>
       <PageHeader
         title={setlist.name}
         icon={<ListMusic className="h-5 w-5" />}
-        subtitle={<span className="flex items-center gap-3">{setlist.description}<span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{entries.length} songs · {formatTotal(setlist.duration)}</span></span>}
+        subtitle={<span className="flex flex-wrap items-center gap-3">{!setlist.is_owner && setlist.owner_name && <span className="chip bg-purple-500/15 text-purple-300 ring-purple-500/30">from {setlist.owner_name}</span>}{setlist.description}<span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{entries.length} songs · {formatTotal(setlist.duration)}</span></span>}
         actions={
           <div className="no-print flex flex-wrap gap-2">
             <button className="btn-ghost" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</button>
             <button className="btn-secondary" onClick={pdf} disabled={!entries.length}><FileDown className="h-4 w-4" /> PDF</button>
-            {setlist.is_owner && <Link to={`/setlists/edit/${setlist.id}`} className="btn-primary"><Pencil className="h-4 w-4" /> Edit</Link>}
-            {setlist.is_owner && <button className="btn-icon hover:text-red-400" onClick={() => setConfirm(true)} aria-label="Delete setlist"><Trash2 className="h-4 w-4" /></button>}
+            {!setlist.is_owner && <button className="btn-secondary" onClick={copy}><Copy className="h-4 w-4" /> Copy to my setlists</button>}
+            {canEdit && <Link to={`/setlists/edit/${setlist.id}`} className="btn-primary"><Pencil className="h-4 w-4" /> Edit</Link>}
+            {canEdit && <button className="btn-icon hover:text-red-400" onClick={() => setConfirm(true)} aria-label="Delete setlist"><Trash2 className="h-4 w-4" /></button>}
           </div>
         }
       />
       {entries.length === 0 ? (
-        <EmptyState icon={<ListMusic className="h-7 w-7" />} title="This setlist is empty" action={setlist.is_owner ? <Link to={`/setlists/edit/${setlist.id}`} className="btn-primary">Add songs</Link> : undefined} />
+        <EmptyState icon={<ListMusic className="h-7 w-7" />} title="This setlist is empty" action={canEdit ? <Link to={`/setlists/edit/${setlist.id}`} className="btn-primary">Add songs</Link> : undefined} />
       ) : (
         <ol className="card divide-y divide-gray-800">
           {entries.map((e, i) => (
@@ -73,7 +85,7 @@ export default function SetlistDetail() {
           ))}
         </ol>
       )}
-      <ConfirmDialog open={confirm} title="Delete setlist?" body="The setlist will be removed from any gigs that use it. Your songs are not affected." onCancel={() => setConfirm(false)} onConfirm={remove} />
+      <ConfirmDialog open={confirm} title="Delete setlist?" body={setlist.is_owner ? 'The setlist will be removed from any gigs that use it. Your songs are not affected.' : `This deletes ${setlist.owner_name}'s setlist for everyone and removes it from any gigs that use it. Songs are not affected.`} onCancel={() => setConfirm(false)} onConfirm={remove} />
     </div>
   );
 }

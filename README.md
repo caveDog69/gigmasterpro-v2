@@ -66,6 +66,10 @@ Each song has a **Who can see this song** setting: *Private* (only the owner; it
 
 In **Community → Discover**, each musician card has **Hide** (removes them from your feed only; manage and unhide from the "hidden members" link above the results) and **Block**. Blocking removes any connection, hides both members from each other's feed, and stops messages, connection requests and band invitations between them; unblock from the Blocked list on the Connections tab.
 
+## Band admin edit rights
+
+Band members with the `owner` or `admin` role can view and edit the songs, setlists and gigs shared with that band as if they owned them: `GET /songs`, `/setlists` and `/gigs` include those items (with `owner_name` and `is_owner: false`), detail responses carry `can_edit`, and `PUT`/`DELETE` write through to the original owner's rows. Only the owner can change a song's `visibility`, and private songs stay owner-only. Anyone who can see an item can copy it into their own profile with `POST /{songs|setlists|gigs}/{id}/copy`; a copied setlist reuses the copier's matching songs, duplicates songs they can fully see and adds others as private title-only songs, and a copied gig links the same setlists.
+
 ## Feedback
 
 Any signed-in user can send feedback (optional subject + message) from **Feedback** (`/feedback`) and see the status of what they've sent. Admins review it in the Feedback panel on `/admin`, filter by new/read/resolved and mark items read or resolved; the Admin sidebar link shows the number of new items.
@@ -83,9 +87,9 @@ All endpoints are under `/api`. Every endpoint needs `Authorization: Bearer <tok
 | Admin (admins only) | `GET/PUT /admin/settings`, `GET /admin/users?search=&status=active\|disabled\|admin`, `PUT /admin/users/{id}` (`disabled`, `role`, `ad_free`), `GET /admin/feedback?status=new\|read\|resolved`, `PUT /admin/feedback/{id}` (`status`) |
 | Auth | `POST /auth/register`, `/auth/login`, `/auth/logout`, `GET /auth/me`, `POST /auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email`, `/auth/resend-verification`, `PUT /auth/password` |
 | Profile | `GET/PUT /profile`, `POST/DELETE /profile/avatar`, `GET/PUT /profile/play-mode-settings`, `POST /profile/calendar-token`, `GET /users/search` |
-| Songs | `GET/POST /songs`, `GET/PUT/DELETE /songs/{id}` (`visibility`: `private\|bands\|connections`), `GET /songs/search?q=&artist=&album=` (catalog + lrclib; `q` is the title), `POST /songs/import/match`, `POST /songs/import` |
-| Setlists | `GET/POST /setlists`, `GET/PUT/DELETE /setlists/{id}`, `PUT /setlists/{id}/songs` |
-| Gigs | `GET/POST /gigs`, `GET/PUT/DELETE /gigs/{id}`, `PUT /gigs/{id}/setlists`, `GET /gigs/{id}/play`, `GET /gigs/calendar.ics`, `GET /gigs/{id}/calendar.ics` |
+| Songs | `GET/POST /songs`, `GET/PUT/DELETE /songs/{id}` (`visibility`: `private\|bands\|connections`), `GET /songs/search?q=&artist=&album=` (catalog + lrclib; `q` is the title), `POST /songs/import/match`, `POST /songs/import`, `POST /songs/{id}/copy` |
+| Setlists | `GET/POST /setlists`, `GET/PUT/DELETE /setlists/{id}`, `PUT /setlists/{id}/songs`, `POST /setlists/{id}/copy` |
+| Gigs | `GET/POST /gigs`, `GET/PUT/DELETE /gigs/{id}`, `PUT /gigs/{id}/setlists`, `POST /gigs/{id}/copy`, `GET /gigs/{id}/play`, `GET /gigs/calendar.ics`, `GET /gigs/{id}/calendar.ics` |
 | Community | `GET /community/profiles`, `GET/POST /connections`, `PUT/DELETE /connections/{id}`, `GET/POST /community/hidden`, `DELETE /community/hidden/{userId}`, `POST /community/blocks` (`user_id`), `GET /community/members/{id}/songs` (connections only) |
 | Feedback | `GET/POST /feedback` (own submissions; `subject`, `message`) |
 | Invites | `GET/POST /invites`, `POST /invites/{id}/resend`, `DELETE /invites/{id}` (revoke), `GET /invites/lookup?token=` (public); `POST /auth/register` accepts `invite_token` |

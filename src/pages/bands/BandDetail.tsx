@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, ListMusic, LogOut, Music, Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Copy, ListMusic, LogOut, Music, Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import type { BandDetail as BandDetailT, BandMember, BandRole, BandShare, Gig, ProfileBrief, Setlist, Song } from '../../lib/types';
 import { formatDate, formatDuration, formatTime, formatTotal, relativeTime, cx } from '../../lib/format';
@@ -61,9 +61,9 @@ export default function BandDetail() {
     const already = new Set(band[tab].map((s) => s.id));
     try {
       let items: Pickable[] = [];
-      if (tab === 'songs') items = (await api.get<Song[]>('/songs')).filter((s) => s.visibility !== 'private').map((s) => ({ id: s.id, label: s.title, sub: s.artist }));
-      if (tab === 'setlists') items = (await api.get<Setlist[]>('/setlists')).map((s) => ({ id: s.id, label: s.name, sub: `${s.song_count ?? 0} songs` }));
-      if (tab === 'gigs') items = (await api.get<Gig[]>('/gigs')).map((g) => ({ id: g.id, label: g.name, sub: formatDate(g.date_time) }));
+      if (tab === 'songs') items = (await api.get<Song[]>('/songs')).filter((s) => s.is_owner !== false && s.visibility !== 'private').map((s) => ({ id: s.id, label: s.title, sub: s.artist }));
+      if (tab === 'setlists') items = (await api.get<Setlist[]>('/setlists')).filter((s) => s.is_owner !== false).map((s) => ({ id: s.id, label: s.name, sub: `${s.song_count ?? 0} songs` }));
+      if (tab === 'gigs') items = (await api.get<Gig[]>('/gigs')).filter((g) => g.is_owner !== false).map((g) => ({ id: g.id, label: g.name, sub: formatDate(g.date_time) }));
       setPickables(items.filter((i) => !already.has(i.id)));
     } catch (e) {
       toast.error(errorMessage(e));
@@ -71,6 +71,7 @@ export default function BandDetail() {
     }
   };
 
+  const copyItem = (s: BandShare, type: ShareType) => run(() => api.post(`/${type}/${s.id}/copy`), `Copied to your ${type}.`);
   const share = () => run(() => api.post(`/bands/${id}/${tab}`, { ids: picked }), 'Shared with the band.').then(() => setShareOpen(false));
   const invite = (p: ProfileBrief) => run(() => api.post(`/bands/${id}/invitations`, { user_id: p.id }), `Invited ${p.display_name}.`).then(() => setQuery(''));
   const updateMember = (m: BandMember, patch: { role?: BandRole; can_edit?: boolean }) => run(() => api.put(`/bands/${id}/members/${m.user_id}`, { role: m.role, can_edit: m.can_edit, ...patch }));
@@ -95,7 +96,8 @@ export default function BandDetail() {
     return (
       <li key={s.share_id} className="flex items-center gap-3 px-5 py-3">
         <div className="min-w-0 flex-1">{main}</div>
-        <span className="hidden text-xs text-gray-500 sm:block">by {s.added_by_name} · {relativeTime(s.shared_at)}</span>
+        <span className="hidden text-right text-xs text-gray-500 sm:block">{s.user_id !== user.id && <>shared from {s.owner_name} · </>}by {s.added_by_name} · {relativeTime(s.shared_at)}</span>
+        {isAdmin && s.user_id !== user.id && <button className="btn-icon" aria-label={`Copy to my ${type}`} title={`Copy to my ${type}`} onClick={() => copyItem(s, type)}><Copy className="h-4 w-4" /></button>}
         {removable && <button className="btn-icon hover:text-red-400" aria-label="Remove from band" onClick={() => setConfirm({ title: 'Remove from band?', body: 'Members will no longer see this item. The original is not deleted.', label: 'Remove', run: () => api.del(`/bands/${id}/${type}/${s.id}`) })}><X className="h-4 w-4" /></button>}
       </li>
     );

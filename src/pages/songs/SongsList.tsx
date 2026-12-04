@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownAZ, Download, FileText, Guitar, Lock, Music, Pencil, Plus, Search, Trash2, Upload, Users } from 'lucide-react';
+import { ArrowDownAZ, Copy, Download, FileText, Guitar, Lock, Music, Pencil, Plus, Search, Trash2, Upload, Users } from 'lucide-react';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import type { Song } from '../../lib/types';
 import { formatDuration } from '../../lib/format';
@@ -48,6 +48,16 @@ export default function SongsList() {
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const copy = async (s: Song) => {
+    try {
+      await api.post(`/songs/${s.id}/copy`);
+      toast.success(`Copied “${s.title}” to your songs.`);
+      load();
+    } catch (e) {
+      toast.error(errorMessage(e));
     }
   };
 
@@ -119,6 +129,7 @@ export default function SongsList() {
                           {s.title}
                           {s.is_original && <span className="chip bg-amber-500/15 text-amber-300 ring-amber-500/30">Original</span>}
                           {s.visibility === 'private' && <span className="chip bg-gray-800 text-gray-300 ring-gray-700" title="Only you can see this song"><Lock className="h-3 w-3" /> Private</span>}
+                          {s.is_owner === false && <span className="chip bg-purple-500/15 text-purple-300 ring-purple-500/30" title="Shared with a band you manage">from {s.owner_name}</span>}
                           {s.visibility === 'connections' && <span className="chip bg-sky-500/15 text-sky-300 ring-sky-500/30" title="Visible to band members and connections"><Users className="h-3 w-3" /> Connections</span>}
                         </span>
                         <span className="block text-xs text-gray-500">{s.artist}{s.album ? ` · ${s.album}` : ''}</span>
@@ -135,6 +146,7 @@ export default function SongsList() {
                       <div className="flex items-center justify-end gap-1">
                         {s.has_lyrics && <span title="Has lyrics"><FileText className="h-4 w-4 text-gray-500" /></span>}
                         {s.has_chords && <span title="Has chords"><Guitar className="h-4 w-4 text-gray-500" /></span>}
+                        {s.is_owner === false && <button className="btn-icon" onClick={() => copy(s)} aria-label={`Copy ${s.title} to my songs`} title="Copy to my songs"><Copy className="h-4 w-4" /></button>}
                         <Link to={`/songs/edit/${s.id}`} className="btn-icon" aria-label={`Edit ${s.title}`}><Pencil className="h-4 w-4" /></Link>
                         <button className="btn-icon hover:text-red-400" onClick={() => setToDelete(s)} aria-label={`Delete ${s.title}`}><Trash2 className="h-4 w-4" /></button>
                       </div>
@@ -150,7 +162,9 @@ export default function SongsList() {
       <ConfirmDialog
         open={!!toDelete}
         title="Delete song?"
-        body={<>“{toDelete?.title}” will be removed from your repertoire and from any setlists that include it.</>}
+        body={toDelete?.is_owner === false
+          ? <>“{toDelete?.title}” belongs to {toDelete?.owner_name}. Deleting it removes it from their repertoire, every band and any setlists that include it.</>
+          : <>“{toDelete?.title}” will be removed from your repertoire and from any setlists that include it.</>}
         onCancel={() => setToDelete(null)}
         onConfirm={remove}
         busy={busy}

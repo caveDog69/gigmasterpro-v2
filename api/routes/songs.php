@@ -4,10 +4,12 @@ declare(strict_types=1);
 const SONG_LIST_COLS = 's.id, s.user_id, s.title, s.artist, s.album, s.release_date, s.`key`, s.tempo, s.duration, s.genre, s.guitar_tuning, s.notes, s.is_original, s.visibility, s.created_at, s.updated_at,
     (s.lyrics IS NOT NULL AND s.lyrics <> \'\') AS has_lyrics, (s.chords IS NOT NULL AND s.chords <> \'\') AS has_chords';
 
+const SONG_COPY_COLS = ['title', 'artist', 'album', 'release_date', 'key', 'tempo', 'duration', 'genre', 'guitar_tuning', 'lyrics', 'chords', 'notes', 'is_original', 'visibility'];
+
 function song_list_out(array $rows): array
 {
     return array_map(static function ($r) {
-        $r = out_row($r);
+        $r = mark_owner(out_row($r));
         $r['has_lyrics'] = (bool) $r['has_lyrics'];
         $r['has_chords'] = (bool) $r['has_chords'];
         return $r;
@@ -56,14 +58,14 @@ function import_match_entry(array $entry, array $catalog, ?array $lrclib, array 
 return static function (Router $r): void {
     $r->get('/songs', static function () {
         $params = [uid()];
-        $where = 's.user_id = ?';
+        $where = '(s.user_id = ? OR ' . admin_editable_sql('song', 's') . ')';
         $search = trim((string) query_param('search', ''));
         if ($search !== '') {
             $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $search) . '%';
             $where .= ' AND (s.title LIKE ? OR s.artist LIKE ? OR s.album LIKE ? OR s.genre LIKE ?)';
             array_push($params, $like, $like, $like, $like);
         }
-        return song_list_out(q_all('SELECT ' . SONG_LIST_COLS . " FROM songs s WHERE {$where} ORDER BY s.title", $params));
+        return song_list_out(q_all('SELECT ' . SONG_LIST_COLS . ", p.display_name AS owner_name FROM songs s JOIN profiles p ON p.id = s.user_id WHERE {$where} ORDER BY s.title", $params));
     });
 
     $r->post('/songs', static function () {
@@ -163,15 +165,27 @@ return static function (Router $r): void {
         }
         $song = out_row($song);
         $song['is_owner'] = (int) $song['user_id'] === uid();
+        $song['can_edit'] = can_edit_item('songs', 'song', $song);
+        if (!$song['is_owner']) {
+            $song['owner_name'] = owner_display_name((int) $song['user_id']);
+        }
         return $song;
     });
 
     $r->put('/songs/{id}', static function ($p) {
         $id = id_param($p);
-        $existing = owned_or_404('songs', $id, 'Song');
+        $existing = editable_or_404('songs', 'song', $id, 'Song');
+        $isOwner = (int) $existing['user_id'] === uid();
         $song = song_payload(body());
+        if (!$isOwner) {
+            unset($song['visibility']);
+        }
         $set = implode(', ', array_map(static fn ($c) => "`{$c}` = ?", array_keys($song)));
-        q("UPDATE songs SET {$set} WHERE id = ? AND user_id = ?", array_merge(array_values($song), [$id, uid()]));
+        if ($isOwner) {
+            q("UPDATE songs SET {$set} WHERE id = ? AND user_id = ?", array_merge(array_values($song), [$id, uid()]));
+        } else {
+            q("UPDATE songs SET {$set} WHERE id = ?", array_merge(array_values($song), [$id]));
+        }
         catalog_upsert($song + ['visibility' => $existing['visibility']], 'user', null, false);
         refresh_setlist_durations(setlists_with_song($id));
         return out_row(q_one('SELECT * FROM songs WHERE id = ?', [$id]));
@@ -179,10 +193,29 @@ return static function (Router $r): void {
 
     $r->delete('/songs/{id}', static function ($p) {
         $id = id_param($p);
-        owned_or_404('songs', $id, 'Song');
+        $existing = editable_or_404('songs', 'song', $id, 'Song');
         $setlists = setlists_with_song($id);
-        q('DELETE FROM songs WHERE id = ? AND user_id = ?', [$id, uid()]);
+        if ((int) $existing['user_id'] === uid()) {
+            q('DELETE FROM songs WHERE id = ? AND user_id = ?', [$id, uid()]);
+        } else {
+            q('DELETE FROM songs WHERE id = ?', [$id]);
+        }
         refresh_setlist_durations($setlists);
         return ['ok' => true];
+    });
+
+    $r->post('/songs/{id}/copy', static function ($p) {
+        $src = q_one('SELECT s.* FROM songs s WHERE s.id = ? AND ' . visible_sql('song', 's'), [id_param($p)]);
+        if (!$src) {
+            throw new HttpError(404, 'Song not found.');
+        }
+        if ((int) $src['user_id'] !== uid() && $src['visibility'] === 'private') {
+            throw new HttpError(403, 'Private songs cannot be copied.');
+        }
+        $song = array_intersect_key($src, array_flip(SONG_COPY_COLS));
+        $id = insert_song(uid(), $song);
+        $out = out_row(q_one('SELECT * FROM songs WHERE id = ?', [$id]));
+        $out['is_owner'] = true;
+        return $out;
     });
 };

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarDays, CalendarPlus, Clock, DollarSign, MapPin, Plus, Search } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Clock, Copy, DollarSign, MapPin, Plus, Search } from 'lucide-react';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import type { Gig, GigStatus } from '../../lib/types';
 import { GIG_STATUSES } from '../../lib/constants';
@@ -38,6 +38,16 @@ export default function GigsList() {
     });
     return list.sort((a, b) => (when === 'upcoming' ? a.date_time.localeCompare(b.date_time) : b.date_time.localeCompare(a.date_time)));
   }, [gigs, when, status, search]);
+
+  const copy = async (g: Gig) => {
+    try {
+      await api.post(`/gigs/${g.id}/copy`);
+      toast.success(`Copied “${g.name}” to your gigs.`);
+      load();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
 
   if (error) return <ErrorBanner message={error} onRetry={load} />;
   if (!gigs) return <PageLoader />;
@@ -87,7 +97,7 @@ export default function GigsList() {
                       <span className="text-[10px] text-purple-300/70">{d.getFullYear()}</span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-white">{g.name}</p>
+                      <p className="flex items-center gap-2 font-semibold text-white"><span className="truncate">{g.name}</span>{g.is_owner === false && <span className="chip shrink-0 bg-purple-500/15 text-purple-300 ring-purple-500/30" title="Shared with a band you manage">from {g.owner_name}</span>}</p>
                       <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
                         <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{formatDate(g.date_time)} · {formatTime(g.date_time)}</span>
                         {(g.venue || g.location) && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{[g.venue, g.location].filter(Boolean).join(', ')}</span>}
@@ -95,6 +105,7 @@ export default function GigsList() {
                       </p>
                     </div>
                     <StatusBadge status={g.status} />
+                    {g.is_owner === false && <button className="btn-icon" onClick={(e) => { e.preventDefault(); e.stopPropagation(); copy(g); }} aria-label={`Copy ${g.name} to my gigs`} title="Copy to my gigs"><Copy className="h-4 w-4" /></button>}
                   </Link>
                 </li>
               );
