@@ -65,7 +65,7 @@ return static function (Router $r): void {
             $where .= ' AND (s.title LIKE ? OR s.artist LIKE ? OR s.album LIKE ? OR s.genre LIKE ?)';
             array_push($params, $like, $like, $like, $like);
         }
-        return song_list_out(q_all('SELECT ' . SONG_LIST_COLS . ", p.display_name AS owner_name FROM songs s JOIN profiles p ON p.id = s.user_id WHERE {$where} ORDER BY s.title", $params));
+        return song_list_out(q_all('SELECT ' . SONG_LIST_COLS . ", p.display_name AS owner_name, " . shared_bands_sql('song', 's') . " AS shared_bands FROM songs s JOIN profiles p ON p.id = s.user_id WHERE {$where} ORDER BY s.title", $params));
     });
 
     $r->post('/songs', static function () {

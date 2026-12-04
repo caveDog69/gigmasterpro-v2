@@ -94,8 +94,14 @@ export interface Song {
   is_owner?: boolean;
   can_edit?: boolean;
   owner_name?: string;
+  shared_bands?: SharedBand[];
   created_at: string;
   updated_at: string;
+}
+
+export interface SharedBand {
+  id: number;
+  name: string;
 }
 
 export interface SearchResult {
@@ -135,6 +141,7 @@ export interface Setlist {
   is_owner?: boolean;
   can_edit?: boolean;
   owner_name?: string;
+  shared_bands?: SharedBand[];
   created_at: string;
   updated_at: string;
 }
@@ -166,6 +173,7 @@ export interface Gig {
   is_owner?: boolean;
   can_edit?: boolean;
   owner_name?: string;
+  shared_bands?: SharedBand[];
   created_at: string;
   updated_at: string;
 }

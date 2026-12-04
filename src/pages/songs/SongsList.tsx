@@ -6,6 +6,7 @@ import type { Song } from '../../lib/types';
 import { formatDuration } from '../../lib/format';
 import { useToast } from '../../contexts/ToastContext';
 import { ConfirmDialog, EmptyState, ErrorBanner, PageHeader, PageLoader } from '../../components/ui';
+import OwnershipFilter, { matchesOwnership, SharedViaChip, type OwnershipScope } from '../../components/OwnershipFilter';
 
 type SortKey = 'title' | 'artist' | 'created_at' | 'key';
 
@@ -16,6 +17,8 @@ export default function SongsList() {
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState('');
   const [sort, setSort] = useState<SortKey>('title');
+  const [scope, setScope] = useState<OwnershipScope>('all');
+  const [bandId, setBandId] = useState<number | null>(null);
   const [toDelete, setToDelete] = useState<Song | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,9 +35,9 @@ export default function SongsList() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (songs ?? [])
-      .filter((s) => (!genre || s.genre === genre) && (!q || [s.title, s.artist, s.album, s.genre].some((v) => v?.toLowerCase().includes(q))))
+      .filter((s) => matchesOwnership(s, scope, bandId) && (!genre || s.genre === genre) && (!q || [s.title, s.artist, s.album, s.genre].some((v) => v?.toLowerCase().includes(q))))
       .sort((a, b) => (sort === 'created_at' ? b.created_at.localeCompare(a.created_at) : String(a[sort] || '').localeCompare(String(b[sort] || ''), undefined, { sensitivity: 'base' })));
-  }, [songs, search, genre, sort]);
+  }, [songs, search, genre, sort, scope, bandId]);
 
   const remove = async () => {
     if (!toDelete) return;
@@ -108,6 +111,9 @@ export default function SongsList() {
               </select>
             </div>
           </div>
+          <div className="mb-4">
+            <OwnershipFilter value={scope} bandId={bandId} items={songs} onChange={setScope} onBandChange={setBandId} includeOriginals />
+          </div>
           <div className="card overflow-hidden">
             <table className="w-full text-sm">
               <thead className="hidden border-b border-gray-800 bg-gray-900/50 text-left text-xs uppercase tracking-wider text-gray-500 md:table-header-group">
@@ -130,6 +136,7 @@ export default function SongsList() {
                           {s.is_original && <span className="chip bg-amber-500/15 text-amber-300 ring-amber-500/30">Original</span>}
                           {s.visibility === 'private' && <span className="chip bg-gray-800 text-gray-300 ring-gray-700" title="Only you can see this song"><Lock className="h-3 w-3" /> Private</span>}
                           {s.is_owner === false && <span className="chip bg-purple-500/15 text-purple-300 ring-purple-500/30" title="Shared with a band you manage">from {s.owner_name}</span>}
+                          <SharedViaChip item={s} />
                           {s.visibility === 'connections' && <span className="chip bg-sky-500/15 text-sky-300 ring-sky-500/30" title="Visible to band members and connections"><Users className="h-3 w-3" /> Connections</span>}
                         </span>
                         <span className="block text-xs text-gray-500">{s.artist}{s.album ? ` · ${s.album}` : ''}</span>

@@ -94,7 +94,8 @@ function song_for_copy(array $song, array &$index, bool $fullyVisible): int
 return static function (Router $r): void {
     $r->get('/setlists', static function () {
         return array_map('mark_owner', out_rows(q_all(
-            'SELECT st.*, (SELECT COUNT(*) FROM setlist_songs ss WHERE ss.setlist_id = st.id) AS song_count, p.display_name AS owner_name
+            'SELECT st.*, (SELECT COUNT(*) FROM setlist_songs ss WHERE ss.setlist_id = st.id) AS song_count, p.display_name AS owner_name,
+             ' . shared_bands_sql('setlist', 'st') . ' AS shared_bands
              FROM setlists st JOIN profiles p ON p.id = st.user_id
              WHERE st.user_id = ? OR ' . admin_editable_sql('setlist', 'st') . ' ORDER BY st.updated_at DESC',
             [uid()]
