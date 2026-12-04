@@ -37,8 +37,12 @@ function save_gig_setlists(int $gigId, $setlistIds): void
     }
     $ids = array_values(array_unique(array_map(static fn ($v) => (int) (is_array($v) ? ($v['setlist_id'] ?? 0) : $v), $setlistIds)));
     if ($ids) {
-        $owned = q_all('SELECT id FROM setlists WHERE user_id = ? AND id IN (' . in_placeholders($ids) . ')', array_merge([uid()], $ids));
-        if (count($owned) !== count($ids)) {
+        $allowed = q_all(
+            'SELECT st.id FROM setlists st WHERE st.id IN (' . in_placeholders($ids) . ') AND (' . visible_sql('setlist', 'st') . '
+             OR EXISTS (SELECT 1 FROM gig_setlists gx WHERE gx.gig_id = ? AND gx.setlist_id = st.id))',
+            array_merge($ids, [$gigId])
+        );
+        if (count($allowed) !== count($ids)) {
             throw new HttpError(422, 'One or more setlists were not found.');
         }
     }
@@ -61,6 +65,8 @@ function gig_detail(int $id): array
 {
     $gig = out_row(gig_visible_or_404($id));
     $gig['is_owner'] = (int) $gig['user_id'] === uid();
+    $gig['can_edit'] = can_edit_item('gigs', 'gig', $gig);
+    $gig['owner_name'] = owner_display_name((int) $gig['user_id']);
     $setlists = q_all(
         'SELECT gs.id AS link_id, gs.position, st.* FROM gig_setlists gs JOIN setlists st ON st.id = gs.setlist_id WHERE gs.gig_id = ? ORDER BY gs.position',
         [$id]
@@ -151,7 +157,7 @@ function send_ics(string $ics, string $filename): void
 return static function (Router $r): void {
     $r->get('/gigs', static function () {
         $params = [uid()];
-        $where = 'g.user_id = ?';
+        $where = '(g.user_id = ? OR ' . admin_editable_sql('gig', 'g') . ')';
         $status = query_param('status');
         if ($status && in_array($status, GIG_STATUSES, true)) {
             $where .= ' AND g.status = ?';
@@ -168,10 +174,11 @@ return static function (Router $r): void {
         }
         $order = query_param('upcoming') ? 'g.date_time ASC' : 'g.date_time DESC';
         $limit = (int) query_param('limit', 0);
-        return out_rows(q_all(
-            "SELECT g.*, (SELECT COUNT(*) FROM gig_setlists gs WHERE gs.gig_id = g.id) AS setlist_count FROM gigs g WHERE {$where} ORDER BY {$order}" . ($limit > 0 ? ' LIMIT ' . min($limit, 100) : ''),
+        return array_map('mark_owner', out_rows(q_all(
+            "SELECT g.*, (SELECT COUNT(*) FROM gig_setlists gs WHERE gs.gig_id = g.id) AS setlist_count, p.display_name AS owner_name
+             FROM gigs g JOIN profiles p ON p.id = g.user_id WHERE {$where} ORDER BY {$order}" . ($limit > 0 ? ' LIMIT ' . min($limit, 100) : ''),
             $params
-        ));
+        )));
     });
 
     $r->post('/gigs', static function () {
@@ -220,7 +227,7 @@ return static function (Router $r): void {
 
     $r->put('/gigs/{id}', static function ($p) {
         $id = id_param($p);
-        owned_or_404('gigs', $id, 'Gig');
+        editable_or_404('gigs', 'gig', $id, 'Gig');
         $d = gig_payload(body());
         $pdo = db();
         $pdo->beginTransaction();
@@ -237,7 +244,7 @@ return static function (Router $r): void {
 
     $r->put('/gigs/{id}/setlists', static function ($p) {
         $id = id_param($p);
-        owned_or_404('gigs', $id, 'Gig');
+        editable_or_404('gigs', 'gig', $id, 'Gig');
         $pdo = db();
         $pdo->beginTransaction();
         save_gig_setlists($id, input('setlists', []));
@@ -247,9 +254,29 @@ return static function (Router $r): void {
 
     $r->delete('/gigs/{id}', static function ($p) {
         $id = id_param($p);
-        owned_or_404('gigs', $id, 'Gig');
+        editable_or_404('gigs', 'gig', $id, 'Gig');
         q('DELETE FROM gigs WHERE id = ?', [$id]);
         return ['ok' => true];
+    });
+
+    $r->post('/gigs/{id}/copy', static function ($p) {
+        $src = gig_visible_or_404(id_param($p));
+        $setlistIds = array_column(q_all(
+            'SELECT st.id FROM gig_setlists gs JOIN setlists st ON st.id = gs.setlist_id WHERE gs.gig_id = ? AND ' . visible_sql('setlist', 'st') . ' ORDER BY gs.position',
+            [(int) $src['id']]
+        ), 'id');
+        $pdo = db();
+        $pdo->beginTransaction();
+        q(
+            'INSERT INTO gigs (user_id, name, venue, location, date_time, load_in_time, duration, notes, payment, status) VALUES (?,?,?,?,?,?,?,?,?,?)',
+            [uid(), $src['name'], $src['venue'], $src['location'], $src['date_time'], $src['load_in_time'], $src['duration'], $src['notes'], $src['payment'], $src['status']]
+        );
+        $id = (int) $pdo->lastInsertId();
+        foreach ($setlistIds as $pos => $sid) {
+            q('INSERT INTO gig_setlists (gig_id, setlist_id, position) VALUES (?,?,?)', [$id, (int) $sid, $pos + 1]);
+        }
+        $pdo->commit();
+        return gig_detail($id);
     });
 
     $r->get('/gigs/{id}/play', static function ($p) {

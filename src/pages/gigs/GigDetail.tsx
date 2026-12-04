@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarPlus, Clock, DollarSign, FileDown, MapPin, Pencil, PlayCircle, Printer, Timer, Trash2, Truck } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, Clock, Copy, DollarSign, FileDown, MapPin, Pencil, PlayCircle, Printer, Timer, Trash2, Truck } from 'lucide-react';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import type { Gig } from '../../lib/types';
 import { formatDate, formatDuration, formatMoney, formatTime, formatTotal } from '../../lib/format';
@@ -25,6 +25,7 @@ export default function GigDetail() {
   const links = gig.setlists ?? [];
   const allSongs = links.flatMap((l) => l.setlist.songs);
   const total = allSongs.reduce((s, e) => s + (e.song.duration || 0), 0);
+  const canEdit = !!(gig.is_owner || gig.can_edit);
   const where = [gig.venue, gig.location].filter(Boolean).join(', ');
 
   const pdf = () =>
@@ -40,6 +41,16 @@ export default function GigDetail() {
       await api.del(`/gigs/${id}`);
       toast.success('Gig deleted.');
       navigate('/gigs');
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
+  const copy = async () => {
+    try {
+      const c = await api.post<Gig>(`/gigs/${id}/copy`);
+      toast.success('Copied to your gigs.');
+      navigate(`/gigs/${c.id}`);
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -61,6 +72,7 @@ export default function GigDetail() {
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold text-white sm:text-3xl">{gig.name}</h1>
             <StatusBadge status={gig.status} />
+            {!gig.is_owner && gig.owner_name && <span className="chip bg-purple-500/15 text-purple-300 ring-purple-500/30">from {gig.owner_name}</span>}
           </div>
         </div>
         <div className="no-print flex flex-wrap gap-2">
@@ -68,8 +80,9 @@ export default function GigDetail() {
           <button className="btn-secondary" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</button>
           <button className="btn-secondary" onClick={pdf} disabled={!allSongs.length}><FileDown className="h-4 w-4" /> PDF</button>
           <button className="btn-secondary" onClick={() => downloadFile(`/gigs/${gig.id}/calendar.ics`, `${gig.name}.ics`).catch((e) => toast.error(errorMessage(e)))}><CalendarPlus className="h-4 w-4" /> Add to calendar</button>
-          {gig.is_owner && <Link to={`/gigs/edit/${gig.id}`} className="btn-secondary"><Pencil className="h-4 w-4" /> Edit</Link>}
-          {gig.is_owner && <button className="btn-icon hover:text-red-400" onClick={() => setConfirm(true)} aria-label="Delete gig"><Trash2 className="h-4 w-4" /></button>}
+          {!gig.is_owner && <button className="btn-secondary" onClick={copy}><Copy className="h-4 w-4" /> Copy to my gigs</button>}
+          {canEdit && <Link to={`/gigs/edit/${gig.id}`} className="btn-secondary"><Pencil className="h-4 w-4" /> Edit</Link>}
+          {canEdit && <button className="btn-icon hover:text-red-400" onClick={() => setConfirm(true)} aria-label="Delete gig"><Trash2 className="h-4 w-4" /></button>}
         </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
@@ -96,7 +109,7 @@ export default function GigDetail() {
             <span className="text-sm text-gray-400">{allSongs.length} songs · {formatTotal(total)}</span>
           </div>
           {links.length === 0 && (
-            <div className="card px-5 py-10 text-center text-sm text-gray-400">No setlists attached. {gig.is_owner && <Link to={`/gigs/edit/${gig.id}`} className="link">Add one</Link>}</div>
+            <div className="card px-5 py-10 text-center text-sm text-gray-400">No setlists attached. {canEdit && <Link to={`/gigs/edit/${gig.id}`} className="link">Add one</Link>}</div>
           )}
           {links.map((l) => (
             <div key={l.id} className="card overflow-hidden">
@@ -120,7 +133,7 @@ export default function GigDetail() {
           ))}
         </section>
       </div>
-      <ConfirmDialog open={confirm} title="Delete gig?" body="This permanently deletes the gig. Setlists and songs are kept." onCancel={() => setConfirm(false)} onConfirm={remove} />
+      <ConfirmDialog open={confirm} title="Delete gig?" body={gig.is_owner ? 'This permanently deletes the gig. Setlists and songs are kept.' : `This permanently deletes ${gig.owner_name}'s gig for everyone. Setlists and songs are kept.`} onCancel={() => setConfirm(false)} onConfirm={remove} />
     </div>
   );
 }

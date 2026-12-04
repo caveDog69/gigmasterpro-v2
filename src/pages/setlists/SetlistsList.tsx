@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, Globe, ListMusic, Plus, Search } from 'lucide-react';
+import { Clock, Copy, Globe, ListMusic, Plus, Search } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import type { Setlist } from '../../lib/types';
 import { formatTotal, relativeTime } from '../../lib/format';
+import { useToast } from '../../contexts/ToastContext';
 import { EmptyState, ErrorBanner, PageHeader, PageLoader } from '../../components/ui';
 
 export default function SetlistsList() {
+  const toast = useToast();
   const [setlists, setSetlists] = useState<Setlist[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -24,6 +26,16 @@ export default function SetlistsList() {
     const q = search.trim().toLowerCase();
     return (setlists ?? []).filter((s) => !q || s.name.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q));
   }, [setlists, search]);
+
+  const copy = async (s: Setlist) => {
+    try {
+      await api.post(`/setlists/${s.id}/copy`);
+      toast.success(`Copied “${s.name}” to your setlists.`);
+      load();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
 
   if (error) return <ErrorBanner message={error} onRetry={load} />;
   if (!setlists) return <PageLoader />;
@@ -51,11 +63,13 @@ export default function SetlistsList() {
                   <h2 className="font-semibold text-white group-hover:text-purple-200">{s.name}</h2>
                   {s.is_public && <Globe className="h-4 w-4 shrink-0 text-gray-500" aria-label="Public" />}
                 </div>
+                {s.is_owner === false && <span className="chip mt-1 w-fit bg-purple-500/15 text-purple-300 ring-purple-500/30" title="Shared with a band you manage">from {s.owner_name}</span>}
                 {s.description && <p className="mt-1 line-clamp-2 text-sm text-gray-400">{s.description}</p>}
                 <div className="mt-auto flex items-center gap-4 pt-4 text-xs text-gray-400">
                   <span className="flex items-center gap-1"><ListMusic className="h-3.5 w-3.5" />{s.song_count ?? 0} songs</span>
                   <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{formatTotal(s.duration)}</span>
                   <span className="ml-auto">Updated {relativeTime(s.updated_at)}</span>
+                  {s.is_owner === false && <button className="btn-icon -my-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); copy(s); }} aria-label={`Copy ${s.name} to my setlists`} title="Copy to my setlists"><Copy className="h-4 w-4" /></button>}
                 </div>
               </Link>
             ))}

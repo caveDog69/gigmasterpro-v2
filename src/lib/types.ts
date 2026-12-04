@@ -92,6 +92,8 @@ export interface Song {
   has_lyrics?: boolean;
   has_chords?: boolean;
   is_owner?: boolean;
+  can_edit?: boolean;
+  owner_name?: string;
   created_at: string;
   updated_at: string;
 }
@@ -131,6 +133,8 @@ export interface Setlist {
   song_count?: number;
   songs?: SetlistEntry[];
   is_owner?: boolean;
+  can_edit?: boolean;
+  owner_name?: string;
   created_at: string;
   updated_at: string;
 }
@@ -160,6 +164,8 @@ export interface Gig {
   setlist_count?: number;
   setlists?: GigSetlistLink[];
   is_owner?: boolean;
+  can_edit?: boolean;
+  owner_name?: string;
   created_at: string;
   updated_at: string;
 }
@@ -273,6 +279,7 @@ export interface BandShare {
   share_id: number;
   added_by: number;
   added_by_name: string;
+  owner_name: string;
   shared_at: string;
   id: number;
   user_id: number;
