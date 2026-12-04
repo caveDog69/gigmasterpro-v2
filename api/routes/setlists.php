@@ -31,8 +31,12 @@ function save_setlist_songs(int $setlistId, $entries): void
              OR EXISTS (SELECT 1 FROM setlist_songs sx WHERE sx.setlist_id = ? AND sx.song_id = s.id))',
             array_merge($ids, [$setlistId])
         );
-        if (count($allowed) !== count($ids)) {
-            throw new HttpError(422, 'One or more songs were not found, or the setlist owner can\'t see them.');
+        $blocked = array_diff($ids, array_map('intval', array_column($allowed, 'id')));
+        if ($blocked) {
+            $titles = array_column(q_all('SELECT s.title FROM songs s WHERE s.id IN (' . in_placeholders($blocked) . ') AND ' . visible_sql('song', 's'), array_values($blocked)), 'title');
+            throw new HttpError(422, $titles
+                ? 'The setlist owner can\'t see: ' . implode(', ', $titles) . '. Share those songs with the band first.'
+                : 'One or more songs were not found.');
         }
     }
     q('DELETE FROM setlist_songs WHERE setlist_id = ?', [$setlistId]);

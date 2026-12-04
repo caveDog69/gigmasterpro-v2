@@ -44,8 +44,12 @@ function save_gig_setlists(int $gigId, $setlistIds): void
              OR EXISTS (SELECT 1 FROM gig_setlists gx WHERE gx.gig_id = ? AND gx.setlist_id = st.id))',
             array_merge($ids, [$gigId])
         );
-        if (count($allowed) !== count($ids)) {
-            throw new HttpError(422, 'One or more setlists were not found, or the gig owner can\'t see them.');
+        $blocked = array_diff($ids, array_map('intval', array_column($allowed, 'id')));
+        if ($blocked) {
+            $names = array_column(q_all('SELECT st.name FROM setlists st WHERE st.id IN (' . in_placeholders($blocked) . ') AND ' . visible_sql('setlist', 'st'), array_values($blocked)), 'name');
+            throw new HttpError(422, $names
+                ? 'The gig owner can\'t see: ' . implode(', ', $names) . '. Share those setlists with the band first.'
+                : 'One or more setlists were not found.');
         }
     }
     q('DELETE FROM gig_setlists WHERE gig_id = ?', [$gigId]);
