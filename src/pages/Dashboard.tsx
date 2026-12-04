@@ -8,6 +8,8 @@ import { useNotifications } from '../contexts/NotificationsContext';
 import { formatDate, formatMoney, formatTime } from '../lib/format';
 import { ErrorBanner, PageLoader, StatusBadge } from '../components/ui';
 
+const owned = <T extends { is_owner?: boolean }>(rows: T[]) => rows.filter((r) => r.is_owner !== false);
+
 interface DashData { songs: Song[]; setlists: Setlist[]; gigs: Gig[]; upcoming: Gig[] }
 
 export default function Dashboard() {
@@ -16,7 +18,6 @@ export default function Dashboard() {
   const [data, setData] = useState<DashData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const owned = <T extends { is_owner?: boolean }>(rows: T[]) => rows.filter((r) => r.is_owner !== false);
   const load = () => {
     setError(null);
     Promise.all([api.get<Song[]>('/songs'), api.get<Setlist[]>('/setlists'), api.get<Gig[]>('/gigs'), api.get<Gig[]>('/gigs?upcoming=1&limit=5')])
