@@ -32,7 +32,8 @@ function visible_sql(string $type, string $alias): string
              WHERE bx.{$col} = {$alias}.id AND bmx.user_id = :viewer)";
     if ($type === 'setlist') {
         $sql .= " OR EXISTS (SELECT 1 FROM gig_setlists gsx JOIN band_gigs bgx ON bgx.gig_id = gsx.gig_id
-                  JOIN band_members bmg ON bmg.band_id = bgx.band_id WHERE gsx.setlist_id = {$alias}.id AND bmg.user_id = :viewer)";
+                  JOIN band_members bmg ON bmg.band_id = bgx.band_id WHERE gsx.setlist_id = {$alias}.id AND bmg.user_id = :viewer)
+                  OR EXISTS (SELECT 1 FROM gig_setlists gso JOIN gigs gox ON gox.id = gso.gig_id WHERE gso.setlist_id = {$alias}.id AND gox.user_id = :viewer)";
     }
     return str_replace(':viewer', $viewer, $sql . ')');
 }
