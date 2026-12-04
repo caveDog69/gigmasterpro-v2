@@ -218,11 +218,9 @@ export default function SongForm() {
         </section>
 
         <section className="card p-5">
-          <fieldset disabled={!canEdit}>
           <Field label="Performance notes" htmlFor="notes" hint="Cues, arrangement notes, who takes the solo…">
-            <textarea id="notes" className="input min-h-[100px]" value={form.notes} onChange={(e) => set('notes', e.target.value)} />
+            <textarea id="notes" className="input min-h-[100px]" value={form.notes} onChange={(e) => set('notes', e.target.value)} readOnly={!canEdit} />
           </Field>
-          </fieldset>
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
