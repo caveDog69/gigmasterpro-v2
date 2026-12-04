@@ -68,7 +68,7 @@ In **Community → Discover**, each musician card has **Hide** (removes them fro
 
 ## Band admin edit rights
 
-Band members with the `owner` or `admin` role can view and edit the songs, setlists and gigs shared with that band as if they owned them: `GET /songs`, `/setlists` and `/gigs` include those items (with `owner_name` and `is_owner: false`), detail responses carry `can_edit`, and `PUT`/`DELETE` write through to the original owner's rows. Only the owner can change a song's `visibility`, and private songs stay owner-only. Anyone who can see an item can copy it into their own profile with `POST /{songs|setlists|gigs}/{id}/copy`; a copied setlist reuses the copier's matching songs, duplicates songs they can fully see and adds others as private title-only songs, and a copied gig links the same setlists.
+Band members with the `owner` or `admin` role can view and edit the songs, setlists and gigs shared with that band as if they owned them: `GET /songs`, `/setlists` and `/gigs` include those items (with `owner_name` and `is_owner: false`), detail responses carry `can_edit`, and `PUT`/`DELETE` write through to the original owner's rows. Only the owner can change a song's `visibility`, and private songs stay owner-only. Songs added to a setlist (and setlists added to a gig) must be visible to both the editor and the item's owner, so sharing never widens an item's audience. Anyone who can see an item can copy it into their own profile with `POST /{songs|setlists|gigs}/{id}/copy`; a copied setlist reuses the copier's matching songs, duplicates songs they can fully see and adds others as private title-only songs, and a copied gig links the same setlists.
 
 ## Feedback
 

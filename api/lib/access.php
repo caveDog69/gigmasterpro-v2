@@ -11,8 +11,8 @@ function owned_or_404(string $table, int $id, string $label = 'Item'): array
     return $row;
 }
 
-/** SQL fragment: the row (alias.id) is owned by the user or shared with one of the user's bands. */
-function visible_sql(string $type, string $alias): string
+/** SQL fragment: the row (alias.id) is owned by the viewer (default: current user) or shared with one of their bands. */
+function visible_sql(string $type, string $alias, ?int $viewerId = null): string
 {
     $map = [
         'song' => ['band_songs', 'song_id'],
@@ -20,7 +20,7 @@ function visible_sql(string $type, string $alias): string
         'gig' => ['band_gigs', 'gig_id'],
     ];
     [$table, $col] = $map[$type];
-    $viewer = (string) uid();
+    $viewer = (string) ($viewerId ?? uid());
     if ($type === 'song') {
         $sql = "({$alias}.user_id = :viewer OR ({$alias}.visibility <> 'private' AND EXISTS (SELECT 1 FROM band_songs bx JOIN band_members bmx ON bmx.band_id = bx.band_id
                  WHERE bx.song_id = {$alias}.id AND bmx.user_id = :viewer))
