@@ -14,6 +14,7 @@ export default function SetlistForm() {
   const editing = !!id;
   const navigate = useNavigate();
   const goBack = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if ((window.history.state?.idx ?? 0) > 0) { e.preventDefault(); navigate(-1); }
   };
   const toast = useToast();
