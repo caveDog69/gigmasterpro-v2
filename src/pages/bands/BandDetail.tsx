@@ -97,6 +97,7 @@ export default function BandDetail() {
       <li key={s.share_id} className="flex items-center gap-3 px-5 py-3">
         <div className="min-w-0 flex-1">{main}</div>
         <span className="hidden text-right text-xs text-gray-500 sm:block">{s.user_id !== user.id && <>shared from {s.owner_name} · </>}by {s.added_by_name} · {relativeTime(s.shared_at)}</span>
+        {isAdmin && <Link to={`/${type}/edit/${s.id}`} className="btn-icon" aria-label={`Edit ${type.slice(0, -1)}`} title={`Edit ${type.slice(0, -1)}`}><Pencil className="h-4 w-4" /></Link>}
         {isAdmin && s.user_id !== user.id && <button className="btn-icon" aria-label={`Copy to my ${type}`} title={`Copy to my ${type}`} onClick={() => copyItem(s, type)}><Copy className="h-4 w-4" /></button>}
         {removable && <button className="btn-icon hover:text-red-400" aria-label="Remove from band" onClick={() => setConfirm({ title: 'Remove from band?', body: 'Members will no longer see this item. The original is not deleted.', label: 'Remove', run: () => api.del(`/bands/${id}/${type}/${s.id}`) })}><X className="h-4 w-4" /></button>}
       </li>

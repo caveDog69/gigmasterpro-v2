@@ -12,6 +12,9 @@ export default function GigForm() {
   const { id } = useParams();
   const editing = !!id;
   const navigate = useNavigate();
+  const goBack = (e: React.MouseEvent) => {
+    if ((window.history.state?.idx ?? 0) > 0) { e.preventDefault(); navigate(-1); }
+  };
   const toast = useToast();
   const [setlists, setSetlists] = useState<Setlist[] | null>(null);
   const [f, setF] = useState({ name: '', venue: '', location: '', date_time: '', load_in_time: '', duration: '120', notes: '', payment: '', status: 'scheduled' as GigStatus });
@@ -63,7 +66,7 @@ export default function GigForm() {
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto max-w-4xl">
-      <Link to={editing ? `/gigs/${id}` : '/gigs'} className="mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Back</Link>
+      <Link to={editing ? `/gigs/${id}` : '/gigs'} onClick={goBack} className="mb-4 inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Back</Link>
       <PageHeader title={editing ? 'Edit gig' : 'Schedule a gig'} icon={<CalendarDays className="h-5 w-5" />} />
       <div className="space-y-6">
         <section className="card grid gap-4 p-5 sm:grid-cols-2">
