@@ -49,6 +49,7 @@ export default function SetlistForm() {
   const total = entries.reduce((s, e) => s + (e.song.duration || 0), 0);
 
   const add = (song: Song) => setEntries((es) => [...es, { key: `n${song.id}-${Date.now()}`, song, notes: '' }]);
+  const addAll = () => setEntries((es) => [...es, ...available.map((song) => ({ key: `n${song.id}-${Date.now()}`, song, notes: '' }))]);
   const removeAt = (i: number) => setEntries((es) => es.filter((_, j) => j !== i));
   const move = (from: number, to: number) =>
     setEntries((es) => {
@@ -99,7 +100,10 @@ export default function SetlistForm() {
       <div className="grid gap-6 lg:grid-cols-5">
         <section className="card flex flex-col lg:col-span-2" aria-label="Your songs">
           <div className="border-b border-gray-800 p-4">
-            <h2 className="mb-3 font-semibold text-white">Your songs</h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="font-semibold text-white">Your songs</h2>
+              {available.length > 0 && <button type="button" className="btn-ghost btn-sm" onClick={addAll}><Plus className="h-3.5 w-3.5" /> Add all{search.trim() ? ` ${available.length}` : ''}</button>}
+            </div>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
               <input className="input pl-9" placeholder="Filter songs…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Filter songs" />
@@ -128,7 +132,10 @@ export default function SetlistForm() {
         <section className="card lg:col-span-3" aria-label="Setlist order">
           <div className="flex items-center justify-between border-b border-gray-800 p-4">
             <h2 className="font-semibold text-white">Running order</h2>
-            <span className="text-sm text-gray-400">{entries.length} songs · {formatTotal(total)}</span>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-gray-400">{entries.length} songs · {formatTotal(total)}</span>
+              {entries.length > 0 && <button type="button" className="btn-ghost btn-sm" onClick={() => setEntries([])}><X className="h-3.5 w-3.5" /> Remove all</button>}
+            </div>
           </div>
           {entries.length === 0 ? (
             <p className="px-4 py-16 text-center text-sm text-gray-500">Click songs on the left to add them here, then drag to reorder.</p>

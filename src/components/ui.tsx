@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { STATUS_STYLES } from '../lib/constants';
 import type { GigStatus } from '../lib/types';
@@ -103,6 +103,22 @@ export function Field({ label, htmlFor, hint, error, children, className }: { la
       {children}
       {error ? <p className="mt-1 text-xs text-red-400">{error}</p> : hint ? <p className="mt-1 text-xs text-gray-500">{hint}</p> : null}
     </div>
+  );
+}
+
+export function SelectAllCheckbox({ selected, total, onChange, label, className }: { selected: number; total: number; onChange: (all: boolean) => void; label?: ReactNode; className?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const all = total > 0 && selected >= total;
+  const some = selected > 0 && !all;
+  useEffect(() => { if (ref.current) ref.current.indeterminate = some; }, [some]);
+  const text = all ? 'Deselect all' : 'Select all';
+  const input = <input ref={ref} type="checkbox" className="h-4 w-4 accent-purple-600" checked={all} disabled={!total} onChange={() => onChange(!all)} aria-checked={some ? 'mixed' : all} aria-label={text} />;
+  if (label === undefined) return input;
+  return (
+    <label className={cx('flex cursor-pointer items-center gap-3', className)}>
+      {input}
+      <span className="text-sm text-gray-300">{label || text}</span>
+    </label>
   );
 }
 
