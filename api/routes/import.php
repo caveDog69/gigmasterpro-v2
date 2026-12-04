@@ -18,7 +18,7 @@ function import_section(array $data, string $key, int $max): array
     if ($v === null) {
         return [];
     }
-    if (!is_array($v) || ($v && !array_is_list($v))) {
+    if (!is_array($v) || array_values($v) !== $v) {
         throw new HttpError(422, "{$key} must be a list.");
     }
     if (count($v) > $max) {
