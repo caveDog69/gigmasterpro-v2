@@ -43,6 +43,7 @@ export default function SongForm() {
       .get<Song>(`/songs/${id}`)
       .then((s) => {
         setAccess({ is_owner: s.is_owner, can_edit: s.can_edit, owner_name: s.owner_name });
+        if (s.is_owner === false && !s.can_edit) document.title = 'View song · GigMasterPro';
         setForm({
           title: s.title, artist: s.artist, album: s.album, release_date: s.release_date ?? '', key: s.key, tempo: String(s.tempo),
           duration: s.duration ? formatDuration(s.duration) : '', genre: s.genre, guitar_tuning: s.guitar_tuning, lyrics: s.lyrics ?? '',
@@ -146,6 +147,7 @@ export default function SongForm() {
             <SongSearch onSelect={applyResult} />
           </div>
         )}
+        <fieldset disabled={!canEdit} className="contents">
         <section className="card grid gap-4 p-5 sm:grid-cols-2" aria-label="Song details">
           <Field label="Title *" htmlFor="title" error={errors.title}>
             <input id="title" className="input" value={form.title} onChange={(e) => set('title', e.target.value)} maxLength={255} required />
@@ -192,6 +194,7 @@ export default function SongForm() {
             <Toggle checked={form.is_original} onChange={(v) => set('is_original', v)} label="Original song" description="Originals and private songs are not added to the shared catalog." />
           </div>
         </section>
+        </fieldset>
 
         <section className="card p-5" aria-label="Lyrics and chords">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -200,24 +203,26 @@ export default function SongForm() {
                 <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-md px-4 py-1.5 font-medium capitalize ${tab === t ? 'bg-purple-600 text-white' : 'text-gray-400 hover:text-white'}`}>{t}</button>
               ))}
             </div>
-            <div className="flex items-center gap-2 text-xs text-gray-400">
+            {canEdit && <div className="flex items-center gap-2 text-xs text-gray-400">
               Transpose
               <button type="button" className="btn-secondary btn-sm" onClick={() => transpose(-1)} aria-label="Transpose down a semitone">−1</button>
               <button type="button" className="btn-secondary btn-sm" onClick={() => transpose(1)} aria-label="Transpose up a semitone">+1</button>
-            </div>
+            </div>}
           </div>
           {tab === 'lyrics' ? (
-            <textarea className="input min-h-[320px] font-mono leading-relaxed" value={form.lyrics} onChange={(e) => set('lyrics', e.target.value)} placeholder="Paste or type the lyrics…" aria-label="Lyrics" />
+            <textarea className="input min-h-[320px] font-mono leading-relaxed" readOnly={!canEdit} value={form.lyrics} onChange={(e) => set('lyrics', e.target.value)} placeholder="Paste or type the lyrics…" aria-label="Lyrics" />
           ) : (
-            <textarea className="input min-h-[320px] font-mono leading-relaxed" value={form.chords} onChange={(e) => set('chords', e.target.value)} placeholder={'Chord chart, e.g.\nG        C        G        D\nHey, where did we go…'} aria-label="Chords" />
+            <textarea className="input min-h-[320px] font-mono leading-relaxed" readOnly={!canEdit} value={form.chords} onChange={(e) => set('chords', e.target.value)} placeholder={'Chord chart, e.g.\nG        C        G        D\nHey, where did we go…'} aria-label="Chords" />
           )}
-          <p className="mt-2 text-xs text-gray-500">Transposing shifts the key and any chord lines or [bracketed] chords in both tabs.</p>
+          {canEdit && <p className="mt-2 text-xs text-gray-500">Transposing shifts the key and any chord lines or [bracketed] chords in both tabs.</p>}
         </section>
 
         <section className="card p-5">
+          <fieldset disabled={!canEdit}>
           <Field label="Performance notes" htmlFor="notes" hint="Cues, arrangement notes, who takes the solo…">
             <textarea id="notes" className="input min-h-[100px]" value={form.notes} onChange={(e) => set('notes', e.target.value)} />
           </Field>
+          </fieldset>
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
