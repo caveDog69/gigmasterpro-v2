@@ -20,6 +20,7 @@ export default function GigForm() {
   const [setlists, setSetlists] = useState<Setlist[] | null>(null);
   const [f, setF] = useState({ name: '', venue: '', location: '', date_time: '', load_in_time: '', duration: '120', notes: '', payment: '', status: 'scheduled' as GigStatus });
   const [chosen, setChosen] = useState<number[]>([]);
+  const [attached, setAttached] = useState<Setlist[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -32,6 +33,7 @@ export default function GigForm() {
         if (g) {
           setF({ name: g.name, venue: g.venue ?? '', location: g.location ?? '', date_time: toLocalInput(g.date_time), load_in_time: toLocalInput(g.load_in_time), duration: String(g.duration || ''), notes: g.notes ?? '', payment: g.payment !== null ? String(g.payment) : '', status: g.status });
           setChosen((g.setlists ?? []).map((l) => l.setlist_id));
+          setAttached((g.setlists ?? []).map((l) => ({ ...l.setlist, song_count: l.setlist.songs.length })));
         }
       })
       .catch((e) => setError(errorMessage(e)));
@@ -63,7 +65,7 @@ export default function GigForm() {
 
   if (error) return <ErrorBanner message={error} />;
   if (!setlists) return <PageLoader />;
-  const byId = new Map(setlists.map((s) => [s.id, s]));
+  const byId = new Map([...attached, ...setlists].map((s) => [s.id, s]));
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto max-w-4xl">
