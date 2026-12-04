@@ -71,7 +71,7 @@ function shared_bands_sql(string $type, string $alias): string
     return "(SELECT GROUP_CONCAT(CONCAT(b.id, CHAR(31), b.name) ORDER BY b.name SEPARATOR '" . SHARED_BANDS_SEP . "')
              FROM {$table} bsx JOIN bands b ON b.id = bsx.band_id
              JOIN band_members bms ON bms.band_id = bsx.band_id AND bms.user_id = {$uid} AND bms.role IN ('owner','admin')
-             WHERE bsx.{$col} = {$alias}.id)";
+             WHERE bsx.{$col} = {$alias}.id" . ($type === 'song' ? " AND {$alias}.visibility <> 'private'" : '') . ')';
 }
 
 /** Loads a row the user owns or can edit as a band owner/admin, 404 otherwise. */
