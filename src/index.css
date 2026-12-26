@@ -38,6 +38,7 @@
   .print-sheet { max-width: none !important; margin: 0 !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
   .print-table-wrap { overflow: visible !important; }
   .print-sheet table { width: 100% !important; table-layout: auto; }
-  .print-sheet th, .print-sheet td { overflow-wrap: anywhere; word-break: break-word; white-space: normal !important; }
+  .print-sheet th, .print-sheet td { overflow-wrap: anywhere; word-break: break-word; }
+  .print-sheet th, .print-sheet td:not(.whitespace-pre-wrap) { white-space: normal !important; }
   .print-row { break-inside: avoid; page-break-inside: avoid; }
 }
