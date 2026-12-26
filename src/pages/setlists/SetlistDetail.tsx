@@ -57,7 +57,7 @@ export default function SetlistDetail() {
         subtitle={<span className="flex flex-wrap items-center gap-3">{!setlist.is_owner && setlist.owner_name && <span className="chip bg-purple-500/15 text-purple-300 ring-purple-500/30">from {setlist.owner_name}</span>}{setlist.description}<span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{entries.length} songs · {formatTotal(setlist.duration)}</span></span>}
         actions={
           <div className="no-print flex flex-wrap gap-2">
-            <button className="btn-ghost" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</button>
+            <Link to={`/setlists/${setlist.id}/print`} className="btn-ghost"><Printer className="h-4 w-4" /> Print</Link>
             <button className="btn-secondary" onClick={pdf} disabled={!entries.length}><FileDown className="h-4 w-4" /> PDF</button>
             {!setlist.is_owner && <button className="btn-secondary" onClick={copy}><Copy className="h-4 w-4" /> Copy to my setlists</button>}
             {canEdit && <Link to={`/setlists/edit/${setlist.id}`} className="btn-primary"><Pencil className="h-4 w-4" /> Edit</Link>}

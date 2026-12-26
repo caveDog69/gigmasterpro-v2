@@ -24,9 +24,17 @@
 }
 
 .scrollbar-thin { scrollbar-width: thin; scrollbar-color: rgb(75 85 99) transparent; }
+.print-color-exact {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
 @media print {
   .no-print { display: none !important; }
   html, body, #root { background: #fff !important; color: #000 !important; }
   .card { background: #fff !important; border-color: #ccc !important; box-shadow: none !important; break-inside: avoid; }
   .print-plain, .print-plain * { color: #000 !important; background: transparent !important; }
+  .print-page { background: #fff !important; color: #111827 !important; min-height: 0 !important; }
+  .print-layout { display: block !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .print-sheet { max-width: none !important; margin: 0 !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  .print-row { break-inside: avoid; page-break-inside: avoid; }
 }
