@@ -577,6 +577,15 @@ export default function PrintSetlist({ kind }: { kind: 'setlist' | 'gig' }) {
                 description="Display color key above the setlist"
               />
             )}
+
+            {kind === 'gig' && allSections.length > 1 && (
+              <Toggle
+                checked={prefs.pageBreakBetweenSetlists}
+                onChange={(v) => setPrefs((p) => ({ ...p, pageBreakBetweenSetlists: v }))}
+                label="Page break after each setlist"
+                description="Start each setlist on a new page"
+              />
+            )}
           </section>
         </aside>
 
@@ -617,10 +626,18 @@ export default function PrintSetlist({ kind }: { kind: 'setlist' | 'gig' }) {
               </div>
             ) : (
               <div className="space-y-6">
-                {sections.map((section) => {
+                {sections.map((section, sectionIdx) => {
                   const sectionTotal = section.entries.reduce((sum, e) => sum + (e.song.duration || 0), 0);
+                  const breakBefore = sectionIdx > 0 && prefs.pageBreakBetweenSetlists;
                   return (
-                    <div key={section.id} className="print-section">
+                    <div key={section.id} className={cx('print-section', breakBefore && 'print-page-break-before')}>
+                      {breakBefore && (
+                        <div className="no-print mb-4 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-gray-400">
+                          <span className="h-px flex-1 border-t border-dashed border-gray-300" />
+                          <span>Page break</span>
+                          <span className="h-px flex-1 border-t border-dashed border-gray-300" />
+                        </div>
+                      )}
                       {section.heading && (
                         <div className="mb-2 flex items-baseline justify-between border-b-2 border-gray-800 pb-1">
                           <h3 className="text-base font-bold text-gray-900">{section.heading}</h3>

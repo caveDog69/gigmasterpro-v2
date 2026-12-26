@@ -41,4 +41,5 @@
   .print-sheet th, .print-sheet td { overflow-wrap: anywhere; word-break: break-word; }
   .print-sheet th, .print-sheet td:not(.whitespace-pre-wrap) { white-space: normal !important; }
   .print-row { break-inside: avoid; page-break-inside: avoid; }
+  .print-page-break-before { break-before: page; page-break-before: always; margin-top: 0 !important; }
 }

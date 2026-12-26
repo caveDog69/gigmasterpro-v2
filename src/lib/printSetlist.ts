@@ -74,6 +74,7 @@ export interface PrintPrefs {
   fontSize: PrintFontSize;
   showHeader: boolean;
   showLegend: boolean;
+  pageBreakBetweenSetlists: boolean;
 }
 
 export const DEFAULT_PRINT_PREFS: PrintPrefs = {
@@ -83,6 +84,7 @@ export const DEFAULT_PRINT_PREFS: PrintPrefs = {
   fontSize: 'normal',
   showHeader: true,
   showLegend: true,
+  pageBreakBetweenSetlists: true,
 };
 
 const STORAGE_KEY = 'gmp_print_prefs_v1';
@@ -110,6 +112,10 @@ export function loadPrintPrefs(): PrintPrefs {
       fontSize,
       showHeader: typeof parsed.showHeader === 'boolean' ? parsed.showHeader : DEFAULT_PRINT_PREFS.showHeader,
       showLegend: typeof parsed.showLegend === 'boolean' ? parsed.showLegend : DEFAULT_PRINT_PREFS.showLegend,
+      pageBreakBetweenSetlists:
+        typeof parsed.pageBreakBetweenSetlists === 'boolean'
+          ? parsed.pageBreakBetweenSetlists
+          : DEFAULT_PRINT_PREFS.pageBreakBetweenSetlists,
     };
   } catch {
     return DEFAULT_PRINT_PREFS;
