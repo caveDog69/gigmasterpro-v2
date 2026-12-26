@@ -19,6 +19,7 @@ const GigsList = lazy(() => import('./pages/gigs/GigsList'));
 const GigForm = lazy(() => import('./pages/gigs/GigForm'));
 const GigDetail = lazy(() => import('./pages/gigs/GigDetail'));
 const PlayMode = lazy(() => import('./pages/gigs/PlayMode'));
+const PrintSetlist = lazy(() => import('./pages/print/PrintSetlist'));
 const Community = lazy(() => import('./pages/community/Community'));
 const Profile = lazy(() => import('./pages/profile/Profile'));
 const BandsList = lazy(() => import('./pages/bands/BandsList'));
@@ -61,6 +62,8 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/gigs/:id/play" element={<RequireAuth><PlayMode /></RequireAuth>} />
+        <Route path="/gigs/:id/print" element={<RequireAuth><PrintSetlist kind="gig" /></RequireAuth>} />
+        <Route path="/setlists/:id/print" element={<RequireAuth><PrintSetlist kind="setlist" /></RequireAuth>} />
         <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/songs" element={<SongsList />} />

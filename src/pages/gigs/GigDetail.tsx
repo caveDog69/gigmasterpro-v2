@@ -77,7 +77,7 @@ export default function GigDetail() {
         </div>
         <div className="no-print flex flex-wrap gap-2">
           <Link to={`/gigs/${gig.id}/play`} className="btn-primary"><PlayCircle className="h-4 w-4" /> Play Mode</Link>
-          <button className="btn-secondary" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</button>
+          <Link to={`/gigs/${gig.id}/print`} className="btn-secondary"><Printer className="h-4 w-4" /> Print</Link>
           <button className="btn-secondary" onClick={pdf} disabled={!allSongs.length}><FileDown className="h-4 w-4" /> PDF</button>
           <button className="btn-secondary" onClick={() => downloadFile(`/gigs/${gig.id}/calendar.ics`, `${gig.name}.ics`).catch((e) => toast.error(errorMessage(e)))}><CalendarPlus className="h-4 w-4" /> Add to calendar</button>
           {!gig.is_owner && <button className="btn-secondary" onClick={copy}><Copy className="h-4 w-4" /> Copy to my gigs</button>}
