@@ -626,7 +626,7 @@ export default function PrintSetlist({ kind }: { kind: 'setlist' | 'gig' }) {
                       {section.entries.length === 0 ? (
                         <p className="py-3 text-xs italic text-gray-500">Empty setlist</p>
                       ) : (
-                        <div className="overflow-x-auto">
+                        <div className="print-table-wrap overflow-x-auto">
                           <table className={cx('w-full border-collapse', fontClasses[prefs.fontSize].table)}>
                             <thead>
                               <tr className="print-color-exact border-b-2 border-gray-300 bg-gray-100 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-600">
