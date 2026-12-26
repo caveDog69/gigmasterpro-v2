@@ -63,7 +63,7 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
   }, M);
 
   const ensure = (h: number) => {
-    if (y + h > H - M - 14) {
+    if (y > M && y + h > H - M - 14) {
       doc.addPage();
       y = M;
       return true;
