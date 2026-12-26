@@ -132,10 +132,30 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
     y += headerH;
   };
 
+  const headerH = fontSize + padY * 2;
+  const footerTop = H - M - 14;
+  const maxBodyH = Math.max(lineH + padY * 2, footerTop - M - headerH);
+  const maxLinesPerPage = Math.max(1, Math.floor((maxBodyH - padY * 2) / lineH));
+
+  const splitEntryLines = (entry: PrintableSection['entries'][number], rowIdx: number) => {
+    doc.setFontSize(fontSize);
+    return cols.map((c, idx) => {
+      const raw = getSongFieldValue(entry, c.key, rowIdx) || (c.key === 'number' ? String(rowIdx + 1) : '');
+      doc.setFont('helvetica', c.key === 'title' ? 'bold' : 'normal');
+      const maxW = Math.max(12, colWidths[idx] - padX * 2);
+      return raw ? (doc.splitTextToSize(raw, maxW) as string[]) : [''];
+    });
+  };
+
   for (const section of sections) {
     const total = section.entries.reduce((s, e) => s + (e.song.duration || 0), 0);
+    const headingH = section.heading ? 18 : 0;
+    const firstRowH = section.entries.length > 0
+      ? Math.min(maxBodyH, Math.max(1, ...splitEntryLines(section.entries[0], 0).map((l) => l.length)) * lineH + padY * 2)
+      : 0;
+    ensure(headingH + headerH + firstRowH);
+
     if (section.heading) {
-      ensure(44);
       y += 6;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(12.5);
@@ -148,22 +168,10 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
       y += 12;
     }
 
-    ensure(36);
     drawTableHeader();
 
-    const headerH = fontSize + padY * 2;
-    const footerTop = H - M - 14;
-    const maxBodyH = Math.max(lineH + padY * 2, footerTop - M - headerH);
-    const maxLinesPerPage = Math.max(1, Math.floor((maxBodyH - padY * 2) / lineH));
-
     section.entries.forEach((entry, rowIdx) => {
-      doc.setFontSize(fontSize);
-      const cellLines = cols.map((c, idx) => {
-        const raw = getSongFieldValue(entry, c.key, rowIdx) || (c.key === 'number' ? String(rowIdx + 1) : '');
-        doc.setFont('helvetica', c.key === 'title' ? 'bold' : 'normal');
-        const maxW = Math.max(12, colWidths[idx] - padX * 2);
-        return raw ? (doc.splitTextToSize(raw, maxW) as string[]) : [''];
-      });
+      const cellLines = splitEntryLines(entry, rowIdx);
       const maxLines = Math.max(1, ...cellLines.map((l) => l.length));
       const bgHex = getRowBackgroundColor(entry, prefs);
       const bgRgb = bgHex ? hexToRgb(bgHex) : null;
