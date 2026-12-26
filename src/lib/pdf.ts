@@ -147,7 +147,11 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
     });
   };
 
-  for (const section of sections) {
+  sections.forEach((section, sectionIdx) => {
+    if (sectionIdx > 0 && prefs.pageBreakBetweenSetlists && y > M) {
+      doc.addPage();
+      y = M;
+    }
     const total = section.entries.reduce((s, e) => s + (e.song.duration || 0), 0);
     const headingH = section.heading ? 18 : 0;
     const firstRowH = section.entries.length > 0
@@ -221,7 +225,7 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
     });
 
     y += 14;
-  }
+  });
 
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
