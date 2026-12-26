@@ -612,7 +612,7 @@ export default function PrintSetlist({ kind }: { kind: 'setlist' | 'gig' }) {
             )}
 
             {allEntries.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-gray-300 px-6 py-12 text-center text-sm text-gray-500">
+              <div className="no-print rounded-lg border border-dashed border-gray-300 px-6 py-12 text-center text-sm text-gray-500">
                 No songs to print. {kind === 'gig' && allSections.length > 0 ? 'Select at least one setlist on the left.' : 'Add songs to this setlist first.'}
               </div>
             ) : (
