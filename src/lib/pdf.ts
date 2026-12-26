@@ -151,6 +151,11 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
     ensure(36);
     drawTableHeader();
 
+    const headerH = fontSize + padY * 2;
+    const footerTop = H - M - 14;
+    const maxBodyH = Math.max(lineH + padY * 2, footerTop - M - headerH);
+    const maxLinesPerPage = Math.max(1, Math.floor((maxBodyH - padY * 2) / lineH));
+
     section.entries.forEach((entry, rowIdx) => {
       doc.setFontSize(fontSize);
       const cellLines = cols.map((c, idx) => {
@@ -160,38 +165,51 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
         return raw ? (doc.splitTextToSize(raw, maxW) as string[]) : [''];
       });
       const maxLines = Math.max(1, ...cellLines.map((l) => l.length));
-      const rowH = maxLines * lineH + padY * 2;
-      if (ensure(rowH)) {
-        drawTableHeader();
-      }
       const bgHex = getRowBackgroundColor(entry, prefs);
-      if (bgHex) {
-        const rgb = hexToRgb(bgHex);
-        if (rgb) {
-          doc.setFillColor(rgb[0], rgb[1], rgb[2]);
-          doc.rect(M, y, usableW, rowH, 'F');
-        }
-      }
-      doc.setDrawColor(229, 231, 235);
-      doc.line(M, y + rowH, M + usableW, y + rowH);
-
+      const bgRgb = bgHex ? hexToRgb(bgHex) : null;
       const fgHex = bgHex ? contrastTextColor(bgHex) : '#111827';
       const fgRgb = fgHex === '#ffffff' ? [255, 255, 255] : [17, 24, 39];
       const mutedRgb = fgHex === '#ffffff' ? [229, 231, 235] : [75, 85, 99];
 
-      cols.forEach((c, idx) => {
-        const isPrimary = c.key === 'title' || c.key === 'number';
-        doc.setFont('helvetica', c.key === 'title' ? 'bold' : 'normal');
-        doc.setFontSize(fontSize);
-        const rgb = isPrimary ? fgRgb : mutedRgb;
-        doc.setTextColor(rgb[0], rgb[1], rgb[2]);
-        const x = c.align === 'right' ? colX[idx] + colWidths[idx] - padX : colX[idx] + padX;
-        cellLines[idx].forEach((line, li) => {
-          doc.text(line, x, y + padY + fontSize - 1 + li * lineH, { align: c.align === 'right' ? 'right' : 'left' });
-        });
-      });
+      let lineOffset = 0;
+      while (lineOffset < maxLines) {
+        const remaining = maxLines - lineOffset;
+        let availableLines = Math.floor((footerTop - y - padY * 2) / lineH);
+        if (availableLines < 1 || (lineOffset === 0 && remaining <= maxLinesPerPage && remaining > availableLines)) {
+          doc.addPage();
+          y = M;
+          drawTableHeader();
+          availableLines = maxLinesPerPage;
+        }
+        const chunkLines = Math.min(remaining, Math.max(1, availableLines));
+        const chunkH = chunkLines * lineH + padY * 2;
+        const isLastChunk = lineOffset + chunkLines >= maxLines;
 
-      y += rowH;
+        if (bgRgb) {
+          doc.setFillColor(bgRgb[0], bgRgb[1], bgRgb[2]);
+          doc.rect(M, y, usableW, chunkH, 'F');
+        }
+        if (isLastChunk) {
+          doc.setDrawColor(229, 231, 235);
+          doc.line(M, y + chunkH, M + usableW, y + chunkH);
+        }
+
+        cols.forEach((c, idx) => {
+          const isPrimary = c.key === 'title' || c.key === 'number';
+          doc.setFont('helvetica', c.key === 'title' ? 'bold' : 'normal');
+          doc.setFontSize(fontSize);
+          const rgb = isPrimary ? fgRgb : mutedRgb;
+          doc.setTextColor(rgb[0], rgb[1], rgb[2]);
+          const x = c.align === 'right' ? colX[idx] + colWidths[idx] - padX : colX[idx] + padX;
+          const slice = cellLines[idx].slice(lineOffset, lineOffset + chunkLines);
+          slice.forEach((line, li) => {
+            doc.text(line, x, y + padY + fontSize - 1 + li * lineH, { align: c.align === 'right' ? 'right' : 'left' });
+          });
+        });
+
+        y += chunkH;
+        lineOffset += chunkLines;
+      }
     });
 
     y += 14;
