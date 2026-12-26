@@ -195,8 +195,14 @@ export default function PrintSetlist({ kind }: { kind: 'setlist' | 'gig' }) {
   const addCustomRule = () => {
     const trimmed = newRuleValue.trim();
     if (!trimmed || prefs.colorBy === 'none') return;
+    const norm = normalizeRuleKey(trimmed);
+    const existing = colorRuleRows.find((r) => normalizeRuleKey(r.label) === norm);
+    if (existing?.color) {
+      setNewRuleValue('');
+      return;
+    }
     const nextColor = PRINT_COLOR_PRESETS[colorRuleRows.length % PRINT_COLOR_PRESETS.length].hex;
-    setColorForValue(trimmed, nextColor);
+    setColorForValue(existing ? existing.label : trimmed, nextColor);
     setNewRuleValue('');
   };
 
