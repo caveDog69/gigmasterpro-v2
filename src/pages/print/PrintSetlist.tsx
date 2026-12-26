@@ -278,7 +278,7 @@ export default function PrintSetlist({ kind }: { kind: 'setlist' | 'gig' }) {
           <button type="button" className="btn-secondary btn-sm" onClick={handleDownloadPdf} disabled={!allEntries.length || exporting}>
             <FileDown className="h-4 w-4" /> {exporting ? 'Exporting…' : 'Download PDF'}
           </button>
-          <button type="button" className="btn-primary btn-sm" onClick={() => window.print()} disabled={!allEntries.length}>
+          <button type="button" className="btn-primary btn-sm" onClick={() => window.print()} disabled={!allEntries.length && !prefs.showHeader}>
             <Printer className="h-4 w-4" /> Print
           </button>
         </div>
