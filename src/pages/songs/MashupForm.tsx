@@ -460,7 +460,13 @@ export default function MashupForm() {
         </fieldset>
 
         {canEdit && (
-          <section className="card p-5" aria-label="Add song parts">
+          <section
+            className="card p-5"
+            aria-label="Add song parts"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault();
+            }}
+          >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-gray-100">Add songs to mash up</h2>
               <div className="flex rounded-lg bg-gray-800/70 p-1 text-sm" role="tablist">
