@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-const SONG_LIST_COLS = 's.id, s.user_id, s.title, s.artist, s.album, s.release_date, s.`key`, s.tempo, s.duration, s.genre, s.guitar_tuning, s.notes, s.is_original, s.visibility, s.created_at, s.updated_at,
+const SONG_LIST_COLS = 's.id, s.user_id, s.title, s.artist, s.album, s.release_date, s.`key`, s.tempo, s.duration, s.genre, s.guitar_tuning, s.notes, s.is_original, s.is_mashup, s.visibility, s.created_at, s.updated_at,
     (s.lyrics IS NOT NULL AND s.lyrics <> \'\') AS has_lyrics, (s.chords IS NOT NULL AND s.chords <> \'\') AS has_chords';
 
-const SONG_COPY_COLS = ['title', 'artist', 'album', 'release_date', 'key', 'tempo', 'duration', 'genre', 'guitar_tuning', 'lyrics', 'chords', 'notes', 'is_original', 'visibility'];
+const SONG_COPY_COLS = ['title', 'artist', 'album', 'release_date', 'key', 'tempo', 'duration', 'genre', 'guitar_tuning', 'lyrics', 'chords', 'notes', 'is_original', 'is_mashup', 'visibility'];
 
 function song_list_out(array $rows): array
 {
@@ -65,14 +65,56 @@ return static function (Router $r): void {
             $where .= ' AND (s.title LIKE ? OR s.artist LIKE ? OR s.album LIKE ? OR s.genre LIKE ?)';
             array_push($params, $like, $like, $like, $like);
         }
-        return song_list_out(q_all('SELECT ' . SONG_LIST_COLS . ", p.display_name AS owner_name, " . shared_bands_sql('song', 's') . " AS shared_bands FROM songs s JOIN profiles p ON p.id = s.user_id WHERE {$where} ORDER BY s.title", $params));
+        $songs = song_list_out(q_all('SELECT ' . SONG_LIST_COLS . ", p.display_name AS owner_name, " . shared_bands_sql('song', 's') . " AS shared_bands FROM songs s JOIN profiles p ON p.id = s.user_id WHERE {$where} ORDER BY s.title", $params));
+        $mashupIds = array_values(array_map(static fn ($s) => (int) $s['id'], array_filter($songs, static fn ($s) => !empty($s['is_mashup']))));
+        if ($mashupIds) {
+            $partsBySong = mashup_parts_for($mashupIds, false);
+            foreach ($songs as &$s) {
+                if (!empty($s['is_mashup'])) {
+                    $s['mashup_parts'] = $partsBySong[(int) $s['id']] ?? [];
+                }
+            }
+            unset($s);
+        }
+        return $songs;
     });
 
     $r->post('/songs', static function () {
-        $song = song_payload(body());
-        $id = insert_song(uid(), $song);
+        $b = body();
+        $song = song_payload($b);
+        $hasParts = array_key_exists('parts', $b);
+        $parts = [];
+        if ($hasParts) {
+            if (!is_array($b['parts'])) {
+                throw new HttpError(422, 'parts must be an array.');
+            }
+            $parts = validate_mashup_parts($b['parts']);
+            if ($parts) {
+                $song['is_mashup'] = 1;
+            }
+        }
+        if ($hasParts) {
+            $pdo = db();
+            $pdo->beginTransaction();
+            try {
+                $id = insert_song(uid(), $song);
+                save_mashup_parts($id, $parts);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
+        } else {
+            $id = insert_song(uid(), $song);
+        }
         catalog_upsert($song, input('lrclib_id') ? 'lrclib' : 'user', input('lrclib_id') ? (int) input('lrclib_id') : null);
-        return out_row(q_one('SELECT * FROM songs WHERE id = ?', [$id]));
+        $out = out_row(q_one('SELECT * FROM songs WHERE id = ?', [$id]));
+        if (!empty($out['is_mashup'])) {
+            $out['mashup_parts'] = mashup_parts_for([$id], true)[$id] ?? [];
+        }
+        return $out;
     });
 
     $r->get('/songs/search', static function () {
@@ -169,6 +211,12 @@ return static function (Router $r): void {
         if (!$song['is_owner']) {
             $song['owner_name'] = owner_display_name((int) $song['user_id']);
         }
+        if (!empty($song['is_mashup'])) {
+            $song['mashup_parts'] = mashup_parts_for([(int) $song['id']], true)[(int) $song['id']] ?? [];
+            if (!$song['is_owner'] && $song['can_edit'] && mashup_has_hidden_parts((int) $song['id'])) {
+                $song['can_edit'] = false;
+            }
+        }
         return $song;
     });
 
@@ -176,31 +224,70 @@ return static function (Router $r): void {
         $id = id_param($p);
         $existing = editable_or_404('songs', 'song', $id, 'Song');
         $isOwner = (int) $existing['user_id'] === uid();
-        $song = song_payload(body());
+        $b = body();
+        $song = song_payload($b);
         if (!$isOwner) {
             unset($song['visibility']);
         }
+        $hasParts = array_key_exists('parts', $b);
+        $parts = [];
+        if ($hasParts) {
+            if (!is_array($b['parts'])) {
+                throw new HttpError(422, 'parts must be an array.');
+            }
+            if (!$isOwner && !empty($existing['is_mashup']) && mashup_has_hidden_parts($id)) {
+                throw new HttpError(403, 'This mash up includes songs you cannot access; copy it to your songs to edit.');
+            }
+            $parts = validate_mashup_parts($b['parts'], $id);
+            if ($parts) {
+                $song['is_mashup'] = 1;
+            }
+        }
         $set = implode(', ', array_map(static fn ($c) => "`{$c}` = ?", array_keys($song)));
-        if ($isOwner) {
-            q("UPDATE songs SET {$set} WHERE id = ? AND user_id = ?", array_merge(array_values($song), [$id, uid()]));
+        $update = static function () use ($isOwner, $set, $song, $id): void {
+            if ($isOwner) {
+                q("UPDATE songs SET {$set} WHERE id = ? AND user_id = ?", array_merge(array_values($song), [$id, uid()]));
+            } else {
+                q("UPDATE songs SET {$set} WHERE id = ?", array_merge(array_values($song), [$id]));
+            }
+        };
+        if ($hasParts) {
+            $pdo = db();
+            $pdo->beginTransaction();
+            try {
+                $update();
+                save_mashup_parts($id, $parts);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
         } else {
-            q("UPDATE songs SET {$set} WHERE id = ?", array_merge(array_values($song), [$id]));
+            $update();
         }
         catalog_upsert($song + ['visibility' => $existing['visibility']], 'user', null, false);
         refresh_setlist_durations(setlists_with_song($id));
-        return out_row(q_one('SELECT * FROM songs WHERE id = ?', [$id]));
+        $out = out_row(q_one('SELECT * FROM songs WHERE id = ?', [$id]));
+        if (!empty($out['is_mashup'])) {
+            $out['mashup_parts'] = mashup_parts_for([$id], true)[$id] ?? [];
+        }
+        return $out;
     });
 
     $r->delete('/songs/{id}', static function ($p) {
         $id = id_param($p);
         $existing = editable_or_404('songs', 'song', $id, 'Song');
         $setlists = setlists_with_song($id);
+        $mashups = mashups_with_song($id);
         if ((int) $existing['user_id'] === uid()) {
             q('DELETE FROM songs WHERE id = ? AND user_id = ?', [$id, uid()]);
         } else {
             q('DELETE FROM songs WHERE id = ?', [$id]);
         }
         refresh_setlist_durations($setlists);
+        refresh_mashup_lyrics($mashups);
         return ['ok' => true];
     });
 
@@ -214,8 +301,17 @@ return static function (Router $r): void {
         }
         $song = array_intersect_key($src, array_flip(SONG_COPY_COLS));
         $id = insert_song(uid(), $song);
+        if (!empty($src['is_mashup'])) {
+            $srcParts = mashup_parts_for([(int) $src['id']], true)[(int) $src['id']] ?? [];
+            if ($srcParts) {
+                save_mashup_parts($id, $srcParts);
+            }
+        }
         $out = out_row(q_one('SELECT * FROM songs WHERE id = ?', [$id]));
         $out['is_owner'] = true;
+        if (!empty($out['is_mashup'])) {
+            $out['mashup_parts'] = mashup_parts_for([$id], true)[$id] ?? [];
+        }
         return $out;
     });
 };

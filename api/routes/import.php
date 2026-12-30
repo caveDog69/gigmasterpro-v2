@@ -93,6 +93,7 @@ return static function (Router $r): void {
 
             $songMap = [];
             $index = user_song_index($u);
+            $pendingMashupParts = [];
             foreach ($songs as $raw) {
                 if (!is_array($raw)) {
                     $summary['songs']['invalid']++;
@@ -116,9 +117,37 @@ return static function (Router $r): void {
                     $lrclibId = !empty($raw['lrclib_id']) ? (int) $raw['lrclib_id'] : null;
                     catalog_upsert($song, $lrclibId ? 'lrclib' : 'import', $lrclibId);
                     $summary['songs']['inserted']++;
+                    if (!empty($song['is_mashup']) && !empty($raw['mashup_parts']) && is_array($raw['mashup_parts'])) {
+                        $pendingMashupParts[$newId] = $raw['mashup_parts'];
+                    }
                 }
                 if ($oldId !== null) {
                     $songMap[$oldId] = $newId;
+                }
+            }
+            foreach ($pendingMashupParts as $mashupNewId => $rawParts) {
+                $remapped = [];
+                foreach (array_values($rawParts) as $pos => $p) {
+                    if (!is_array($p)) {
+                        continue;
+                    }
+                    $oldPartSongId = isset($p['song_id']) && is_numeric($p['song_id']) ? (int) $p['song_id'] : null;
+                    if ($oldPartSongId === null || !isset($songMap[$oldPartSongId])) {
+                        continue;
+                    }
+                    $mappedSongId = $songMap[$oldPartSongId];
+                    if ($mappedSongId === $mashupNewId) {
+                        continue;
+                    }
+                    $remapped[] = [
+                        'song_id' => $mappedSongId,
+                        'section' => mb_substr(trim((string) ($p['section'] ?? '')), 0, 100),
+                        'lyrics_excerpt' => mb_substr((string) ($p['lyrics_excerpt'] ?? ''), 0, 100000),
+                        'position' => isset($p['position']) && is_numeric($p['position']) ? (int) $p['position'] : $pos,
+                    ];
+                }
+                if ($remapped) {
+                    save_mashup_parts($mashupNewId, $remapped);
                 }
             }
 

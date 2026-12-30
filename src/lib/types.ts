@@ -71,6 +71,15 @@ export type ProfileBrief = Pick<Profile, 'id' | 'username' | 'display_name' | 'a
 
 export type SongVisibility = 'private' | 'bands' | 'connections';
 
+export interface MashupPart {
+  song_id: number;
+  title: string;
+  artist: string;
+  section: string;
+  lyrics_excerpt?: string;
+  position: number;
+}
+
 export interface Song {
   id: number;
   user_id: number;
@@ -87,6 +96,8 @@ export interface Song {
   chords?: string | null;
   notes: string | null;
   is_original: boolean;
+  is_mashup: boolean;
+  mashup_parts?: MashupPart[];
   visibility: SongVisibility;
   is_private?: boolean;
   has_lyrics?: boolean;
