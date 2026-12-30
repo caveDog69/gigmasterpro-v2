@@ -2,20 +2,22 @@ import { useEffect, useMemo } from 'react';
 import type { SharedBand } from '../lib/types';
 import { cx } from '../lib/format';
 
-export type OwnershipScope = 'all' | 'mine' | 'originals' | 'shared';
+export type OwnershipScope = 'all' | 'mine' | 'originals' | 'mashups' | 'shared';
 
 interface OwnedItem {
   is_owner?: boolean;
   is_original?: boolean;
+  is_mashup?: boolean;
   shared_bands?: SharedBand[];
 }
 
-const LABELS: Record<OwnershipScope, string> = { all: 'All', mine: 'Mine', originals: 'Originals', shared: 'Shared' };
+const LABELS: Record<OwnershipScope, string> = { all: 'All', mine: 'Mine', originals: 'Originals', mashups: 'Mash Ups', shared: 'Shared' };
 
 export function matchesOwnership(item: OwnedItem, scope: OwnershipScope, bandId: number | null): boolean {
   if (scope === 'mine' && item.is_owner === false) return false;
   if (scope === 'shared' && item.is_owner !== false) return false;
   if (scope === 'originals' && !item.is_original) return false;
+  if (scope === 'mashups' && !item.is_mashup) return false;
   return bandId === null || !!item.shared_bands?.some((b) => b.id === bandId);
 }
 
@@ -44,7 +46,7 @@ export default function OwnershipFilter({ value, bandId, items, onChange, onBand
   useEffect(() => {
     if (bandId !== null && !bands.some((b) => b.id === bandId)) onBandChange(null);
   }, [bandId, bands, onBandChange]);
-  const scopes: OwnershipScope[] = includeOriginals ? ['all', 'mine', 'originals', 'shared'] : ['all', 'mine', 'shared'];
+  const scopes: OwnershipScope[] = includeOriginals ? ['all', 'mine', 'originals', 'mashups', 'shared'] : ['all', 'mine', 'shared'];
 
   return (
     <div className="flex flex-wrap items-center gap-2">
