@@ -24,11 +24,22 @@ function csv_out(array $rows, array $columns, string $filename): void
 return static function (Router $r): void {
     $r->get('/export', static function () {
         $u = uid();
+        $songs = out_rows(q_all('SELECT * FROM songs WHERE user_id = ? ORDER BY title', [$u]));
+        $mashupIds = array_values(array_map(static fn ($s) => (int) $s['id'], array_filter($songs, static fn ($s) => !empty($s['is_mashup']))));
+        if ($mashupIds) {
+            $partsBySong = mashup_parts_for($mashupIds, true);
+            foreach ($songs as &$s) {
+                if (!empty($s['is_mashup'])) {
+                    $s['mashup_parts'] = $partsBySong[(int) $s['id']] ?? [];
+                }
+            }
+            unset($s);
+        }
         $data = [
             'exported_at' => gmdate('c'),
             'profile' => profile_out(q_one('SELECT * FROM profiles WHERE id = ?', [$u]), true),
             'play_mode_settings' => load_play_mode_settings($u),
-            'songs' => out_rows(q_all('SELECT * FROM songs WHERE user_id = ? ORDER BY title', [$u])),
+            'songs' => $songs,
             'setlists' => array_map(static function ($s) {
                 $s = out_row($s);
                 $s['songs'] = out_rows(q_all('SELECT song_id, position, notes FROM setlist_songs WHERE setlist_id = ? ORDER BY position', [$s['id']]));
