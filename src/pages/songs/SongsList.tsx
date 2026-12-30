@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownAZ, Copy, Download, FileText, Guitar, Lock, Music, Pencil, Plus, Search, Trash2, Upload, Users } from 'lucide-react';
+import { ArrowDownAZ, ChevronDown, ChevronRight, Copy, Download, FileText, Guitar, Layers, Lock, Music, Pencil, Plus, Search, Trash2, Upload, Users } from 'lucide-react';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import type { Song } from '../../lib/types';
 import { formatDuration } from '../../lib/format';
@@ -21,6 +21,16 @@ export default function SongsList() {
   const [bandId, setBandId] = useState<number | null>(null);
   const [toDelete, setToDelete] = useState<Song | null>(null);
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
+
+  const toggleExpanded = (songId: number) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(songId)) next.delete(songId);
+      else next.add(songId);
+      return next;
+    });
+  };
 
   const load = () => {
     setError(null);
@@ -79,6 +89,7 @@ export default function SongsList() {
               <Download className="h-4 w-4" /> CSV
             </button>
             <Link to="/songs/import" className="btn-secondary"><Upload className="h-4 w-4" /> Import</Link>
+            <Link to="/songs/mashup/new" className="btn-secondary"><Layers className="h-4 w-4" /> New mash up</Link>
             <Link to="/songs/new" className="btn-primary"><Plus className="h-4 w-4" /> Add song</Link>
           </>
         }
@@ -127,39 +138,79 @@ export default function SongsList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-800">
-                {filtered.map((s) => (
-                  <tr key={s.id} className="group transition hover:bg-gray-800/40">
-                    <td className="px-4 py-3">
-                      <Link to={`/songs/edit/${s.id}`} className="block">
-                        <span className="flex items-center gap-2 font-medium text-gray-100">
-                          {s.title}
-                          {s.is_original && <span className="chip bg-amber-500/15 text-amber-300 ring-amber-500/30">Original</span>}
-                          {s.visibility === 'private' && <span className="chip bg-gray-800 text-gray-300 ring-gray-700" title="Only you can see this song"><Lock className="h-3 w-3" /> Private</span>}
-                          {s.is_owner === false && <span className="chip bg-purple-500/15 text-purple-300 ring-purple-500/30" title="Shared with a band you manage">from {s.owner_name}</span>}
-                          <SharedViaChip item={s} />
-                          {s.visibility === 'connections' && <span className="chip bg-sky-500/15 text-sky-300 ring-sky-500/30" title="Visible to band members and connections"><Users className="h-3 w-3" /> Connections</span>}
-                        </span>
-                        <span className="block text-xs text-gray-500">{s.artist}{s.album ? ` · ${s.album}` : ''}</span>
-                        <span className="mt-1 flex gap-3 text-xs text-gray-400 md:hidden">
-                          {s.key && <span>{s.key}</span>}<span>{s.tempo} BPM</span><span>{formatDuration(s.duration)}</span>
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="hidden px-4 py-3 text-gray-300 md:table-cell">{s.key || '—'}</td>
-                    <td className="hidden px-4 py-3 text-gray-300 md:table-cell">{s.tempo}</td>
-                    <td className="hidden px-4 py-3 text-gray-300 md:table-cell">{s.duration ? formatDuration(s.duration) : '—'}</td>
-                    <td className="hidden px-4 py-3 text-gray-400 md:table-cell">{s.genre || '—'}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        {s.has_lyrics && <span title="Has lyrics"><FileText className="h-4 w-4 text-gray-500" /></span>}
-                        {s.has_chords && <span title="Has chords"><Guitar className="h-4 w-4 text-gray-500" /></span>}
-                        {s.is_owner === false && <button className="btn-icon" onClick={() => copy(s)} aria-label={`Copy ${s.title} to my songs`} title="Copy to my songs"><Copy className="h-4 w-4" /></button>}
-                        <Link to={`/songs/edit/${s.id}`} className="btn-icon" aria-label={`Edit ${s.title}`}><Pencil className="h-4 w-4" /></Link>
-                        <button className="btn-icon hover:text-red-400" onClick={() => setToDelete(s)} aria-label={`Delete ${s.title}`}><Trash2 className="h-4 w-4" /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((s) => {
+                  const editPath = s.is_mashup ? `/songs/mashup/edit/${s.id}` : `/songs/edit/${s.id}`;
+                  const isOpen = !!s.is_mashup && expanded.has(s.id);
+                  return (
+                    <Fragment key={s.id}>
+                      <tr className="group transition hover:bg-gray-800/40">
+                        <td className="px-4 py-3">
+                          <div className="flex items-start gap-2">
+                            {s.is_mashup && (
+                              <button
+                                type="button"
+                                className="btn-icon mt-0.5 shrink-0"
+                                onClick={() => toggleExpanded(s.id)}
+                                aria-expanded={isOpen}
+                                aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${s.title} parts`}
+                              >
+                                {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                              </button>
+                            )}
+                            <Link to={editPath} className="block min-w-0 flex-1">
+                              <span className="flex flex-wrap items-center gap-2 font-medium text-gray-100">
+                                {s.title}
+                                {s.is_original && <span className="chip bg-amber-500/15 text-amber-300 ring-amber-500/30">Original</span>}
+                                {s.is_mashup && <span className="chip bg-teal-500/15 text-teal-300 ring-teal-500/30">Mash Up</span>}
+                                {s.visibility === 'private' && <span className="chip bg-gray-800 text-gray-300 ring-gray-700" title="Only you can see this song"><Lock className="h-3 w-3" /> Private</span>}
+                                {s.is_owner === false && <span className="chip bg-purple-500/15 text-purple-300 ring-purple-500/30" title="Shared with a band you manage">from {s.owner_name}</span>}
+                                <SharedViaChip item={s} />
+                                {s.visibility === 'connections' && <span className="chip bg-sky-500/15 text-sky-300 ring-sky-500/30" title="Visible to band members and connections"><Users className="h-3 w-3" /> Connections</span>}
+                              </span>
+                              <span className="block text-xs text-gray-500">{s.artist}{s.album ? ` · ${s.album}` : ''}</span>
+                              <span className="mt-1 flex gap-3 text-xs text-gray-400 md:hidden">
+                                {s.key && <span>{s.key}</span>}<span>{s.tempo} BPM</span><span>{formatDuration(s.duration)}</span>
+                              </span>
+                            </Link>
+                          </div>
+                        </td>
+                        <td className="hidden px-4 py-3 text-gray-300 md:table-cell">{s.key || '—'}</td>
+                        <td className="hidden px-4 py-3 text-gray-300 md:table-cell">{s.tempo}</td>
+                        <td className="hidden px-4 py-3 text-gray-300 md:table-cell">{s.duration ? formatDuration(s.duration) : '—'}</td>
+                        <td className="hidden px-4 py-3 text-gray-400 md:table-cell">{s.genre || '—'}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-1">
+                            {s.has_lyrics && <span title="Has lyrics"><FileText className="h-4 w-4 text-gray-500" /></span>}
+                            {s.has_chords && <span title="Has chords"><Guitar className="h-4 w-4 text-gray-500" /></span>}
+                            {s.is_owner === false && <button className="btn-icon" onClick={() => copy(s)} aria-label={`Copy ${s.title} to my songs`} title="Copy to my songs"><Copy className="h-4 w-4" /></button>}
+                            <Link to={editPath} className="btn-icon" aria-label={`Edit ${s.title}`}><Pencil className="h-4 w-4" /></Link>
+                            <button className="btn-icon hover:text-red-400" onClick={() => setToDelete(s)} aria-label={`Delete ${s.title}`}><Trash2 className="h-4 w-4" /></button>
+                          </div>
+                        </td>
+                      </tr>
+                      {isOpen && (
+                        <tr className="bg-gray-900/50">
+                          <td colSpan={6} className="px-4 py-3 pl-12">
+                            {s.mashup_parts && s.mashup_parts.length > 0 ? (
+                              <ol className="space-y-1.5 text-xs">
+                                {s.mashup_parts.map((part, idx) => (
+                                  <li key={`${s.id}-${part.song_id}-${idx}`} className="flex flex-wrap items-center gap-2 text-gray-300">
+                                    <span className="text-gray-500">{idx + 1}.</span>
+                                    {part.section && <span className="chip bg-teal-500/10 text-teal-300 ring-teal-500/20">{part.section}</span>}
+                                    <span className="font-medium text-gray-100">{part.title}</span>
+                                    {part.artist && <span className="text-gray-400">— {part.artist}</span>}
+                                  </li>
+                                ))}
+                              </ol>
+                            ) : (
+                              <p className="text-xs text-gray-500">No parts listed.</p>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
             {filtered.length === 0 && <p className="px-4 py-10 text-center text-sm text-gray-500">No songs match your filters.</p>}

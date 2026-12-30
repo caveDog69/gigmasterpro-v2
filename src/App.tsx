@@ -11,6 +11,7 @@ const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const SongsList = lazy(() => import('./pages/songs/SongsList'));
 const SongForm = lazy(() => import('./pages/songs/SongForm'));
+const MashupForm = lazy(() => import('./pages/songs/MashupForm'));
 const SongImport = lazy(() => import('./pages/songs/SongImport'));
 const SetlistsList = lazy(() => import('./pages/setlists/SetlistsList'));
 const SetlistForm = lazy(() => import('./pages/setlists/SetlistForm'));
@@ -69,6 +70,8 @@ export default function App() {
           <Route path="/songs" element={<SongsList />} />
           <Route path="/songs/new" element={<SongForm />} />
           <Route path="/songs/edit/:id" element={<SongForm />} />
+          <Route path="/songs/mashup/new" element={<MashupForm />} />
+          <Route path="/songs/mashup/edit/:id" element={<MashupForm />} />
           <Route path="/songs/import" element={<SongImport />} />
           <Route path="/setlists" element={<SetlistsList />} />
           <Route path="/setlists/new" element={<SetlistForm />} />

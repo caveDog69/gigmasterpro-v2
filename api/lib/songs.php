@@ -53,6 +53,7 @@ function song_payload(array $b): array
         'chords' => str_input($b, 'chords', 200000),
         'notes' => str_input($b, 'notes', 5000),
         'is_original' => bool_input($b, 'is_original') ? 1 : 0,
+        'is_mashup' => bool_input($b, 'is_mashup') ? 1 : 0,
     ];
     if (array_key_exists('visibility', $b)) {
         if (!in_array($b['visibility'], SONG_VISIBILITIES, true)) {
@@ -74,7 +75,7 @@ function insert_song(int $userId, array $song): int
 /** Adds the song to the shared catalog (originals stay private), filling blanks on existing rows. */
 function catalog_upsert(array $song, string $source = 'user', ?int $lrclibId = null, bool $countImport = true): void
 {
-    if (!empty($song['is_original']) || ($song['visibility'] ?? '') === 'private') {
+    if (!empty($song['is_original']) || !empty($song['is_mashup']) || ($song['visibility'] ?? '') === 'private') {
         return;
     }
     $nt = normalize_text($song['title'] ?? '');
@@ -291,4 +292,94 @@ function refresh_setlist_durations(array $setlistIds): void
     foreach (array_unique($setlistIds) as $sid) {
         q('UPDATE setlists SET duration = (SELECT COALESCE(SUM(s.duration), 0) FROM setlist_songs ss JOIN songs s ON s.id = ss.song_id WHERE ss.setlist_id = ?) WHERE id = ?', [$sid, $sid]);
     }
+}
+
+/** Validates mashup parts input and checks that every referenced song_id is visible to the current user. */
+function validate_mashup_parts($rawParts, ?int $mashupId = null): array
+{
+    if (!is_array($rawParts)) {
+        throw new HttpError(422, 'parts must be an array.');
+    }
+    $parts = [];
+    $songIds = [];
+    foreach (array_values($rawParts) as $i => $raw) {
+        if (!is_array($raw)) {
+            throw new HttpError(422, 'Each mashup part must be an object.');
+        }
+        $songId = int_input($raw, 'song_id', 0, 0, PHP_INT_MAX);
+        if ($songId <= 0) {
+            throw new HttpError(422, 'Each mashup part requires a valid song_id.');
+        }
+        if ($mashupId !== null && $songId === $mashupId) {
+            throw new HttpError(422, 'A mash up cannot include itself as a part.');
+        }
+        $parts[] = [
+            'song_id' => $songId,
+            'section' => str_input($raw, 'section', 100),
+            'lyrics_excerpt' => str_input($raw, 'lyrics_excerpt', 65000),
+            'position' => int_input($raw, 'position', $i, 0, 10000),
+        ];
+        $songIds[$songId] = true;
+    }
+    if ($songIds) {
+        $ids = array_keys($songIds);
+        $visible = q_all(
+            'SELECT s.id FROM songs s WHERE s.id IN (' . in_placeholders($ids) . ') AND ' . visible_sql('song', 's'),
+            $ids
+        );
+        if (count($visible) !== count($ids)) {
+            throw new HttpError(422, 'One or more referenced songs do not exist or are not visible.');
+        }
+    }
+    return $parts;
+}
+
+/** Replaces all mashup parts for a mashup song. */
+function save_mashup_parts(int $mashupId, array $parts): void
+{
+    q('DELETE FROM song_mashup_parts WHERE mashup_song_id = ?', [$mashupId]);
+    foreach (array_values($parts) as $i => $part) {
+        q(
+            'INSERT INTO song_mashup_parts (mashup_song_id, song_id, position, section, lyrics_excerpt) VALUES (?,?,?,?,?)',
+            [
+                $mashupId,
+                (int) $part['song_id'],
+                isset($part['position']) ? (int) $part['position'] : $i,
+                (string) ($part['section'] ?? ''),
+                ($part['lyrics_excerpt'] ?? '') !== '' ? (string) $part['lyrics_excerpt'] : null,
+            ]
+        );
+    }
+}
+
+/** Returns mashup parts keyed by mashup_song_id, joined to songs for title and artist. */
+function mashup_parts_for(array $songIds, bool $includeExcerpt = true): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $songIds), static fn ($id) => $id > 0)));
+    if (!$ids) {
+        return [];
+    }
+    $cols = 'mp.mashup_song_id, mp.song_id, s.title, s.artist, mp.section, mp.position' . ($includeExcerpt ? ', mp.lyrics_excerpt' : '');
+    $rows = q_all(
+        "SELECT {$cols} FROM song_mashup_parts mp JOIN songs s ON s.id = mp.song_id
+         WHERE mp.mashup_song_id IN (" . in_placeholders($ids) . ')
+         ORDER BY mp.mashup_song_id, mp.position, mp.id',
+        $ids
+    );
+    $byMashup = [];
+    foreach ($rows as $row) {
+        $mid = (int) $row['mashup_song_id'];
+        $item = [
+            'song_id' => (int) $row['song_id'],
+            'title' => (string) $row['title'],
+            'artist' => (string) $row['artist'],
+            'section' => (string) $row['section'],
+            'position' => (int) $row['position'],
+        ];
+        if ($includeExcerpt) {
+            $item['lyrics_excerpt'] = (string) ($row['lyrics_excerpt'] ?? '');
+        }
+        $byMashup[$mid][] = $item;
+    }
+    return $byMashup;
 }
