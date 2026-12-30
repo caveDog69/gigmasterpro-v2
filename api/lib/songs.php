@@ -53,8 +53,10 @@ function song_payload(array $b): array
         'chords' => str_input($b, 'chords', 200000),
         'notes' => str_input($b, 'notes', 5000),
         'is_original' => bool_input($b, 'is_original') ? 1 : 0,
-        'is_mashup' => bool_input($b, 'is_mashup') ? 1 : 0,
     ];
+    if (array_key_exists('is_mashup', $b)) {
+        $song['is_mashup'] = bool_input($b, 'is_mashup') ? 1 : 0;
+    }
     if (array_key_exists('visibility', $b)) {
         if (!in_array($b['visibility'], SONG_VISIBILITIES, true)) {
             throw new HttpError(422, 'Visibility must be private, bands or connections.');
