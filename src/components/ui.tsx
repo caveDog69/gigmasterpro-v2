@@ -70,7 +70,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
       <div role="dialog" aria-modal="true" aria-label={title} className={cx('flex max-h-[92vh] w-full animate-slide-in flex-col rounded-t-2xl border border-gray-700 bg-gray-900 shadow-2xl sm:rounded-2xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <div className="flex items-center justify-between border-b border-gray-800 px-5 py-4">
           <h2 className="text-lg font-semibold text-white">{title}</h2>
-          <button className="btn-icon" onClick={onClose} aria-label="Close">
+          <button type="button" className="btn-icon" onClick={onClose} aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -87,8 +87,8 @@ export function ConfirmDialog({ open, title, body, confirmLabel = 'Delete', onCo
     <Modal open={open} onClose={onCancel} title={title}>
       <div className="text-sm text-gray-300">{body}</div>
       <div className="mt-6 flex justify-end gap-2">
-        <button className="btn-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
-        <button className="btn-danger" onClick={onConfirm} disabled={busy}>
+        <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
+        <button type="button" className="btn-danger" onClick={onConfirm} disabled={busy}>
           {busy && <Spinner className="h-4 w-4 text-white" />} {confirmLabel}
         </button>
       </div>
