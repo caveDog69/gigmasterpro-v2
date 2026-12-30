@@ -395,6 +395,8 @@ export default function MashupForm() {
     setParts((prev) => prev.filter((p) => p.uid !== uid));
   };
 
+  const loadingAnyLyrics = parts.some((p) => p.loadingLyrics);
+
   const validate = (): Record<string, string> => {
     const e: Record<string, string> = {};
     if (!form.title.trim()) e.title = 'Title is required.';
@@ -404,6 +406,7 @@ export default function MashupForm() {
     }
     if (parseDuration(form.duration) === null) e.duration = 'Use m:ss (e.g. 3:45) or seconds.';
     if (parts.length === 0) e.parts = 'Add at least one song to this mash up.';
+    else if (parts.some((p) => p.loadingLyrics)) e.parts = 'Wait for song lyrics to finish loading before saving.';
     return e;
   };
 
@@ -760,7 +763,7 @@ export default function MashupForm() {
           <div className="flex gap-2">
             <Link to="/songs" onClick={goBack} className="btn-secondary">Cancel</Link>
             {canEdit && (
-              <button className="btn-primary" disabled={saving}>
+              <button className="btn-primary" disabled={saving || loadingAnyLyrics}>
                 {saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />}
                 {editing ? 'Save changes' : 'Create mash up'}
               </button>
