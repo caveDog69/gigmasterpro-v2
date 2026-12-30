@@ -296,6 +296,34 @@ function refresh_setlist_durations(array $setlistIds): void
     }
 }
 
+/** @return int[] ids of mashup songs that include the song as a part */
+function mashups_with_song(int $songId): array
+{
+    return array_map('intval', array_column(q_all('SELECT DISTINCT mashup_song_id FROM song_mashup_parts WHERE song_id = ?', [$songId]), 'mashup_song_id'));
+}
+
+/** Rebuilds songs.lyrics for mashups from their remaining song_mashup_parts. */
+function refresh_mashup_lyrics(array $mashupIds): void
+{
+    foreach (array_unique(array_filter(array_map('intval', $mashupIds))) as $mid) {
+        $rows = q_all(
+            'SELECT s.title, p.section, p.lyrics_excerpt FROM song_mashup_parts p JOIN songs s ON s.id = p.song_id WHERE p.mashup_song_id = ? ORDER BY p.position, p.id',
+            [$mid]
+        );
+        $blocks = [];
+        foreach ($rows as $r) {
+            $body = trim((string) ($r['lyrics_excerpt'] ?? ''));
+            if ($body === '') {
+                continue;
+            }
+            $sec = trim((string) ($r['section'] ?? ''));
+            $header = $sec !== '' ? "[{$r['title']} — {$sec}]" : "[{$r['title']}]";
+            $blocks[] = "{$header}\n{$body}";
+        }
+        q('UPDATE songs SET lyrics = ? WHERE id = ? AND is_mashup = 1', [implode("\n\n", $blocks), $mid]);
+    }
+}
+
 /** Validates mashup part payloads and ensures every referenced song_id is visible to the current user. */
 function validate_mashup_parts(array $rawParts, ?int $excludeSongId = null): array
 {

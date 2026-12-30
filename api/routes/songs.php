@@ -274,12 +274,14 @@ return static function (Router $r): void {
         $id = id_param($p);
         $existing = editable_or_404('songs', 'song', $id, 'Song');
         $setlists = setlists_with_song($id);
+        $mashups = mashups_with_song($id);
         if ((int) $existing['user_id'] === uid()) {
             q('DELETE FROM songs WHERE id = ? AND user_id = ?', [$id, uid()]);
         } else {
             q('DELETE FROM songs WHERE id = ?', [$id]);
         }
         refresh_setlist_durations($setlists);
+        refresh_mashup_lyrics($mashups);
         return ['ok' => true];
     });
 
