@@ -134,7 +134,7 @@ export default function Dashboard() {
             <ul className="divide-y divide-gray-800">
               {recentSongs.map((s) => (
                 <li key={s.id}>
-                  <Link to={`/songs/edit/${s.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-gray-800/50">
+                  <Link to={s.is_mashup ? `/songs/mashup/edit/${s.id}` : `/songs/edit/${s.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-gray-800/50">
                     <Music className="h-4 w-4 text-gray-500" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-gray-100">{s.title}</span>
