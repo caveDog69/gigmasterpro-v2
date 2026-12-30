@@ -325,11 +325,22 @@ function validate_mashup_parts($rawParts, ?int $mashupId = null): array
     }
     if ($songIds) {
         $ids = array_keys($songIds);
-        $visible = q_all(
-            'SELECT s.id FROM songs s WHERE s.id IN (' . in_placeholders($ids) . ') AND ' . visible_sql('song', 's'),
-            $ids
-        );
-        if (count($visible) !== count($ids)) {
+        $allowed = array_flip(array_map('intval', array_column(
+            q_all('SELECT s.id FROM songs s WHERE s.id IN (' . in_placeholders($ids) . ') AND ' . visible_sql('song', 's'), $ids),
+            'id'
+        )));
+        if ($mashupId !== null && count($allowed) < count($ids)) {
+            $existing = array_map('intval', array_column(
+                q_all('SELECT DISTINCT song_id FROM song_mashup_parts WHERE mashup_song_id = ?', [$mashupId]),
+                'song_id'
+            ));
+            foreach ($existing as $eid) {
+                if (isset($songIds[$eid])) {
+                    $allowed[$eid] = true;
+                }
+            }
+        }
+        if (count($allowed) !== count($ids)) {
             throw new HttpError(422, 'One or more referenced songs do not exist or are not visible.');
         }
     }
