@@ -213,6 +213,9 @@ return static function (Router $r): void {
         }
         if (!empty($song['is_mashup'])) {
             $song['mashup_parts'] = mashup_parts_for([(int) $song['id']], true)[(int) $song['id']] ?? [];
+            if (!$song['is_owner'] && $song['can_edit'] && mashup_has_hidden_parts((int) $song['id'])) {
+                $song['can_edit'] = false;
+            }
         }
         return $song;
     });
@@ -231,6 +234,9 @@ return static function (Router $r): void {
         if ($hasParts) {
             if (!is_array($b['parts'])) {
                 throw new HttpError(422, 'parts must be an array.');
+            }
+            if (!$isOwner && !empty($existing['is_mashup']) && mashup_has_hidden_parts($id)) {
+                throw new HttpError(403, 'This mash up includes songs you cannot access; copy it to your songs to edit.');
             }
             $parts = validate_mashup_parts($b['parts'], $id);
             if ($parts) {

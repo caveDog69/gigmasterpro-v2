@@ -391,6 +391,15 @@ function save_mashup_parts(int $mashupId, array $parts): void
     }
 }
 
+/** Returns true if the mashup has any parts referencing songs not visible to the current user. */
+function mashup_has_hidden_parts(int $mashupId): bool
+{
+    return (bool) q_val(
+        'SELECT 1 FROM song_mashup_parts p JOIN songs s ON s.id = p.song_id WHERE p.mashup_song_id = ? AND NOT (' . visible_sql('song', 's') . ') LIMIT 1',
+        [$mashupId]
+    );
+}
+
 /** Returns mashup parts keyed by mashup_song_id, joined to songs for title/artist. */
 function mashup_parts_for(array $songIds, bool $includeExcerpt = true): array
 {
