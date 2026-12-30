@@ -92,6 +92,7 @@ return static function (Router $r): void {
             }
 
             $songMap = [];
+            $pendingMashupParts = [];
             $index = user_song_index($u);
             foreach ($songs as $raw) {
                 if (!is_array($raw)) {
@@ -116,9 +117,33 @@ return static function (Router $r): void {
                     $lrclibId = !empty($raw['lrclib_id']) ? (int) $raw['lrclib_id'] : null;
                     catalog_upsert($song, $lrclibId ? 'lrclib' : 'import', $lrclibId);
                     $summary['songs']['inserted']++;
+                    if (!empty($raw['mashup_parts']) && is_array($raw['mashup_parts'])) {
+                        $pendingMashupParts[$newId] = $raw['mashup_parts'];
+                    }
                 }
                 if ($oldId !== null) {
                     $songMap[$oldId] = $newId;
+                }
+            }
+            foreach ($pendingMashupParts as $mashupNewId => $rawParts) {
+                $remapped = [];
+                foreach (array_values($rawParts) as $i => $rp) {
+                    if (!is_array($rp) || !isset($rp['song_id']) || !is_numeric($rp['song_id'])) {
+                        continue;
+                    }
+                    $mappedSongId = $songMap[(int) $rp['song_id']] ?? null;
+                    if ($mappedSongId === null || $mappedSongId === $mashupNewId) {
+                        continue;
+                    }
+                    $remapped[] = [
+                        'song_id' => $mappedSongId,
+                        'section' => mb_substr(trim((string) ($rp['section'] ?? '')), 0, 100),
+                        'lyrics_excerpt' => mb_substr(trim((string) ($rp['lyrics_excerpt'] ?? '')), 0, 65000),
+                        'position' => isset($rp['position']) && is_numeric($rp['position']) ? max(0, (int) $rp['position']) : $i,
+                    ];
+                }
+                if ($remapped) {
+                    save_mashup_parts($mashupNewId, $remapped);
                 }
             }
 
