@@ -370,7 +370,7 @@ function mashup_parts_for(array $songIds, bool $includeExcerpt = true): array
     }
     $cols = 'p.mashup_song_id, p.song_id, s.title, s.artist, p.section, p.position' . ($includeExcerpt ? ', p.lyrics_excerpt' : '');
     $rows = q_all(
-        "SELECT {$cols} FROM song_mashup_parts p JOIN songs s ON s.id = p.song_id WHERE p.mashup_song_id IN (" . in_placeholders($ids) . ') ORDER BY p.mashup_song_id, p.position, p.id',
+        "SELECT {$cols} FROM song_mashup_parts p JOIN songs s ON s.id = p.song_id WHERE p.mashup_song_id IN (" . in_placeholders($ids) . ') AND ' . visible_sql('song', 's') . ' ORDER BY p.mashup_song_id, p.position, p.id',
         $ids
     );
     $out = [];
