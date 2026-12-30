@@ -359,20 +359,22 @@ function mashup_parts_for(array $songIds, bool $includeExcerpt = true): array
     if (!$ids) {
         return [];
     }
-    $cols = 'mp.mashup_song_id, mp.song_id, s.title, s.artist, mp.section, mp.position' . ($includeExcerpt ? ', mp.lyrics_excerpt' : '');
+    $cols = 'mp.mashup_song_id, mp.song_id, s.user_id AS song_user_id, s.visibility AS song_visibility, s.title, s.artist, mp.section, mp.position' . ($includeExcerpt ? ', mp.lyrics_excerpt' : '');
     $rows = q_all(
         "SELECT {$cols} FROM song_mashup_parts mp JOIN songs s ON s.id = mp.song_id
          WHERE mp.mashup_song_id IN (" . in_placeholders($ids) . ')
          ORDER BY mp.mashup_song_id, mp.position, mp.id',
         $ids
     );
+    $viewerId = uid();
     $byMashup = [];
     foreach ($rows as $row) {
         $mid = (int) $row['mashup_song_id'];
+        $isPrivateOther = (int) $row['song_user_id'] !== $viewerId && ($row['song_visibility'] ?? '') === 'private';
         $item = [
             'song_id' => (int) $row['song_id'],
-            'title' => (string) $row['title'],
-            'artist' => (string) $row['artist'],
+            'title' => $isPrivateOther ? 'Private song' : (string) $row['title'],
+            'artist' => $isPrivateOther ? '' : (string) $row['artist'],
             'section' => (string) $row['section'],
             'position' => (int) $row['position'],
         ];
