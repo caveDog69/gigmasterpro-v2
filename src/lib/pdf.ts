@@ -199,11 +199,24 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
           })()
         : [];
 
+      const showTitleCol = cols.some((c) => c.key === 'title');
+      const showNumberCol = cols.some((c) => c.key === 'number');
+      const contLabel = showTitleCol
+        ? `${entry.song.title || 'Untitled'} (cont.)`
+        : showNumberCol
+          ? `#${rowIdx + 1} (cont.)`
+          : 'Mash up parts (cont.)';
+
       let lineOffset = 0;
       while (lineOffset < maxLines) {
         const remaining = maxLines - lineOffset;
         let availableLines = Math.floor((footerTop - y - padY * 2) / lineH);
-        const needsPartSpace = lineOffset === 0 && wrappedParts.length > 0 && remaining <= maxLinesPerPage && (y + remaining * lineH + padY * 2 + partLineH + padY > footerTop);
+        const needsPartSpace =
+          lineOffset === 0 &&
+          wrappedParts.length > 0 &&
+          y > M + 30 &&
+          remaining <= maxLinesPerPage &&
+          y + remaining * lineH + padY * 2 + partLineH + padY > footerTop;
         if (availableLines < 1 || (lineOffset === 0 && remaining <= maxLinesPerPage && remaining > availableLines) || needsPartSpace) {
           doc.addPage();
           y = M;
@@ -265,7 +278,7 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
             doc.setFont('helvetica', 'bolditalic');
             doc.setFontSize(partFont);
             doc.setTextColor(fgRgb[0], fgRgb[1], fgRgb[2]);
-            doc.text(`${entry.song.title || 'Untitled'} (cont.)`, indentX, y + partFont);
+            doc.text(contLabel, indentX, y + partFont);
           }
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(partFont);
