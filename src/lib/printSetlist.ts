@@ -75,6 +75,7 @@ export interface PrintPrefs {
   showHeader: boolean;
   showLegend: boolean;
   pageBreakBetweenSetlists: boolean;
+  expandMashups: boolean;
 }
 
 export const DEFAULT_PRINT_PREFS: PrintPrefs = {
@@ -85,6 +86,7 @@ export const DEFAULT_PRINT_PREFS: PrintPrefs = {
   showHeader: true,
   showLegend: true,
   pageBreakBetweenSetlists: true,
+  expandMashups: false,
 };
 
 const STORAGE_KEY = 'gmp_print_prefs_v1';
@@ -116,6 +118,10 @@ export function loadPrintPrefs(): PrintPrefs {
         typeof parsed.pageBreakBetweenSetlists === 'boolean'
           ? parsed.pageBreakBetweenSetlists
           : DEFAULT_PRINT_PREFS.pageBreakBetweenSetlists,
+      expandMashups:
+        typeof parsed.expandMashups === 'boolean'
+          ? parsed.expandMashups
+          : DEFAULT_PRINT_PREFS.expandMashups,
     };
   } catch {
     return DEFAULT_PRINT_PREFS;

@@ -63,10 +63,16 @@ function setlist_detail(int $id): array
          WHERE ss.setlist_id = ? ORDER BY ss.position',
         [$id]
     ));
-    $setlist['songs'] = array_map(static function ($row) use ($id) {
+    $mashupIds = array_column(array_filter($rows, static fn ($r) => !empty($r['is_mashup']) && empty($r['is_private'])), 'id');
+    $partsBySong = $mashupIds ? mashup_parts_for($mashupIds, false) : [];
+    $setlist['songs'] = array_map(static function ($row) use ($id, $partsBySong) {
         $entry = ['id' => (int) $row['entry_id'], 'setlist_id' => $id, 'song_id' => (int) $row['id'], 'position' => (int) $row['position'], 'notes' => $row['entry_notes']];
         unset($row['entry_id'], $row['position'], $row['entry_notes']);
-        $entry['song'] = out_row($row);
+        $song = out_row($row);
+        if (!empty($song['is_mashup']) && empty($song['is_private'])) {
+            $song['mashup_parts'] = $partsBySong[(int) $song['id']] ?? [];
+        }
+        $entry['song'] = $song;
         return $entry;
     }, $rows);
     return $setlist;

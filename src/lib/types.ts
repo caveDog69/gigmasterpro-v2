@@ -199,7 +199,7 @@ export interface PlaySong extends Song {
 
 export interface PlayModeSettings {
   lyrics: { content: 'lyrics' | 'chords' | 'both'; header_fields: string[]; show_artist: boolean };
-  songs: { fields: string[] };
+  songs: { fields: string[]; expand_mashups?: boolean };
 }
 
 export type ConnectionStatus = 'pending' | 'accepted' | 'declined' | 'blocked';
