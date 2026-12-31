@@ -80,20 +80,26 @@ function gig_detail(int $id): array
     $gig['setlists'] = [];
     foreach ($setlists as $row) {
         $songs = array_map('mask_private_song', q_all(
-            'SELECT ss.id AS entry_id, ss.position, ss.notes AS entry_notes, s.id, s.user_id, s.visibility, s.title, s.artist, s.album, s.`key`, s.tempo, s.duration, s.genre, s.guitar_tuning, s.notes, s.is_original,
+            'SELECT ss.id AS entry_id, ss.position, ss.notes AS entry_notes, s.id, s.user_id, s.visibility, s.title, s.artist, s.album, s.`key`, s.tempo, s.duration, s.genre, s.guitar_tuning, s.notes, s.is_original, s.is_mashup,
                     (s.lyrics IS NOT NULL AND s.lyrics <> \'\') AS has_lyrics, (s.chords IS NOT NULL AND s.chords <> \'\') AS has_chords
              FROM setlist_songs ss JOIN songs s ON s.id = ss.song_id WHERE ss.setlist_id = ? ORDER BY ss.position',
             [$row['id']]
         ));
+        $mashupIds = array_column(array_filter($songs, static fn ($s) => !empty($s['is_mashup']) && empty($s['is_private'])), 'id');
+        $partsBySong = $mashupIds ? mashup_parts_for($mashupIds, false) : [];
         $link = ['id' => (int) $row['link_id'], 'gig_id' => $id, 'setlist_id' => (int) $row['id'], 'position' => (int) $row['position']];
         unset($row['link_id'], $row['position']);
         $setlist = out_row($row);
-        $setlist['songs'] = array_map(static function ($s) use ($row) {
+        $setlist['songs'] = array_map(static function ($s) use ($row, $partsBySong) {
             $entry = ['id' => (int) $s['entry_id'], 'setlist_id' => (int) $row['id'], 'song_id' => (int) $s['id'], 'position' => (int) $s['position'], 'notes' => $s['entry_notes']];
             unset($s['entry_id'], $s['position'], $s['entry_notes']);
             $s['has_lyrics'] = (bool) $s['has_lyrics'];
             $s['has_chords'] = (bool) $s['has_chords'];
-            $entry['song'] = out_row($s);
+            $song = out_row($s);
+            if (!empty($song['is_mashup']) && empty($song['is_private'])) {
+                $song['mashup_parts'] = $partsBySong[(int) $song['id']] ?? [];
+            }
+            $entry['song'] = $song;
             return $entry;
         }, $songs);
         $link['setlist'] = $setlist;
@@ -298,9 +304,20 @@ return static function (Router $r): void {
              WHERE gs.gig_id = ? ORDER BY gs.position, ss.position',
             [$id]
         ));
+        $songsOut = out_rows($rows);
+        $mashupIds = array_column(array_filter($songsOut, static fn ($s) => !empty($s['is_mashup']) && empty($s['is_private'])), 'id');
+        if ($mashupIds) {
+            $partsBySong = mashup_parts_for($mashupIds, false);
+            foreach ($songsOut as &$s) {
+                if (!empty($s['is_mashup']) && empty($s['is_private'])) {
+                    $s['mashup_parts'] = $partsBySong[(int) $s['id']] ?? [];
+                }
+            }
+            unset($s);
+        }
         return [
             'gig' => $gig,
-            'songs' => out_rows($rows),
+            'songs' => $songsOut,
             'settings' => load_play_mode_settings(uid()),
         ];
     });

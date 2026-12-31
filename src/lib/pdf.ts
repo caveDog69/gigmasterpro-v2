@@ -183,6 +183,8 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
       const fgRgb = fgHex === '#ffffff' ? [255, 255, 255] : [17, 24, 39];
       const mutedRgb = fgHex === '#ffffff' ? [229, 231, 235] : [75, 85, 99];
 
+      const mashupParts = prefs.expandMashups && entry.song.is_mashup ? (entry.song.mashup_parts ?? []) : [];
+
       let lineOffset = 0;
       while (lineOffset < maxLines) {
         const remaining = maxLines - lineOffset;
@@ -201,7 +203,7 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
           doc.setFillColor(bgRgb[0], bgRgb[1], bgRgb[2]);
           doc.rect(M, y, usableW, chunkH, 'F');
         }
-        if (isLastChunk) {
+        if (isLastChunk && mashupParts.length === 0) {
           doc.setDrawColor(229, 231, 235);
           doc.line(M, y + chunkH, M + usableW, y + chunkH);
         }
@@ -221,6 +223,49 @@ export async function exportCustomSetlistPdf({ title, subtitleLines, sections, p
 
         y += chunkH;
         lineOffset += chunkLines;
+      }
+
+      if (mashupParts.length > 0) {
+        const partFont = Math.max(7.5, fontSize - 1.2);
+        const partLineH = partFont * 1.35;
+        const indentX = M + 22;
+        const partMaxW = Math.max(40, usableW - 28);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(partFont);
+        const wrappedParts = mashupParts.flatMap((part, pIdx) => {
+          const text = `${pIdx + 1}. ${part.section ? `[${part.section}] ` : ''}${part.title}${part.artist ? ` — ${part.artist}` : ''}`;
+          return doc.splitTextToSize(text, partMaxW) as string[];
+        });
+        let pOffset = 0;
+        while (pOffset < wrappedParts.length) {
+          const rem = wrappedParts.length - pOffset;
+          const avail = Math.floor((footerTop - y - padY) / partLineH);
+          if (avail < 1) {
+            doc.addPage();
+            y = M;
+            drawTableHeader();
+            continue;
+          }
+          const take = Math.min(rem, avail);
+          const isEnd = pOffset + take >= wrappedParts.length;
+          const blockH = take * partLineH + (isEnd ? padY : 2);
+          if (bgRgb) {
+            doc.setFillColor(bgRgb[0], bgRgb[1], bgRgb[2]);
+            doc.rect(M, y, usableW, blockH, 'F');
+          }
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(partFont);
+          doc.setTextColor(mutedRgb[0], mutedRgb[1], mutedRgb[2]);
+          wrappedParts.slice(pOffset, pOffset + take).forEach((line, li) => {
+            doc.text(line, indentX, y + partFont + li * partLineH);
+          });
+          if (isEnd) {
+            doc.setDrawColor(229, 231, 235);
+            doc.line(M, y + blockH, M + usableW, y + blockH);
+          }
+          y += blockH;
+          pOffset += take;
+        }
       }
     });
 

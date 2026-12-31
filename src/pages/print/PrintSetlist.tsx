@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Ban, FileDown, Palette, Plus, Printer, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
@@ -586,6 +586,13 @@ export default function PrintSetlist({ kind }: { kind: 'setlist' | 'gig' }) {
                 description="Start each setlist on a new page"
               />
             )}
+
+            <Toggle
+              checked={prefs.expandMashups}
+              onChange={(v) => setPrefs((p) => ({ ...p, expandMashups: v }))}
+              label="Expand mash ups"
+              description="Show each mash up's sections and source songs underneath"
+            />
           </section>
         </aside>
 
@@ -672,32 +679,61 @@ export default function PrintSetlist({ kind }: { kind: 'setlist' | 'gig' }) {
                                 const bg = getRowBackgroundColor(entry, prefs);
                                 const fg = bg ? contrastTextColor(bg) : '#111827';
                                 const mutedFg = bg ? (fg === '#ffffff' ? 'rgba(255,255,255,0.85)' : '#374151') : '#4b5563';
+                                const mashupParts = prefs.expandMashups && entry.song.is_mashup ? (entry.song.mashup_parts ?? []) : [];
                                 return (
-                                  <tr
-                                    key={entry.id}
-                                    className="print-color-exact print-row border-b border-gray-200"
-                                    style={bg ? { backgroundColor: bg, color: fg } : undefined}
-                                  >
-                                    {activeFields.map((field) => {
-                                      const val = getSongFieldValue(entry, field.key, idx);
-                                      const isPrimary = field.key === 'title';
-                                      const isNumeric = field.align === 'right';
-                                      return (
+                                  <Fragment key={entry.id}>
+                                    <tr
+                                      className={cx('print-color-exact print-row', mashupParts.length === 0 && 'border-b border-gray-200')}
+                                      style={bg ? { backgroundColor: bg, color: fg } : undefined}
+                                    >
+                                      {activeFields.map((field) => {
+                                        const val = getSongFieldValue(entry, field.key, idx);
+                                        const isPrimary = field.key === 'title';
+                                        const isNumeric = field.align === 'right';
+                                        return (
+                                          <td
+                                            key={field.key}
+                                            className={cx(
+                                              fontClasses[prefs.fontSize].cell,
+                                              isPrimary && 'font-semibold',
+                                              isNumeric && 'text-right tabular-nums whitespace-nowrap',
+                                              field.key === 'notes' && 'max-w-[260px] whitespace-pre-wrap',
+                                            )}
+                                            style={{ color: isPrimary ? fg : mutedFg }}
+                                          >
+                                            {val || (field.key === 'title' ? 'Untitled' : '')}
+                                          </td>
+                                        );
+                                      })}
+                                    </tr>
+                                    {mashupParts.length > 0 && (
+                                      <tr
+                                        className="print-color-exact print-row border-b border-gray-200"
+                                        style={bg ? { backgroundColor: bg, color: fg } : undefined}
+                                      >
                                         <td
-                                          key={field.key}
-                                          className={cx(
-                                            fontClasses[prefs.fontSize].cell,
-                                            isPrimary && 'font-semibold',
-                                            isNumeric && 'text-right tabular-nums whitespace-nowrap',
-                                            field.key === 'notes' && 'max-w-[260px] whitespace-pre-wrap',
-                                          )}
-                                          style={{ color: isPrimary ? fg : mutedFg }}
+                                          colSpan={activeFields.length}
+                                          className="pb-2.5 pl-8 pr-3 pt-0.5 text-xs"
+                                          style={{ color: mutedFg }}
                                         >
-                                          {val || (field.key === 'title' ? 'Untitled' : '')}
+                                          <ol className="space-y-0.5">
+                                            {mashupParts.map((part, pIdx) => (
+                                              <li key={`${entry.id}-${part.song_id}-${pIdx}`} className="flex flex-wrap items-baseline gap-1.5">
+                                                <span className="tabular-nums opacity-70">{pIdx + 1}.</span>
+                                                {part.section && (
+                                                  <span className="rounded border border-current/25 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                                                    {part.section}
+                                                  </span>
+                                                )}
+                                                <span className="font-medium" style={{ color: fg }}>{part.title}</span>
+                                                {part.artist && <span>— {part.artist}</span>}
+                                              </li>
+                                            ))}
+                                          </ol>
                                         </td>
-                                      );
-                                    })}
-                                  </tr>
+                                      </tr>
+                                    )}
+                                  </Fragment>
                                 );
                               })}
                             </tbody>

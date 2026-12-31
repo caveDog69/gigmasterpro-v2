@@ -8,7 +8,7 @@ function play_mode_defaults(): array
 {
     return [
         'lyrics' => ['content' => 'lyrics', 'header_fields' => [], 'show_artist' => true],
-        'songs' => ['fields' => ['artist', 'duration', 'notes']],
+        'songs' => ['fields' => ['artist', 'duration', 'notes'], 'expand_mashups' => false],
     ];
 }
 
@@ -26,7 +26,10 @@ function sanitize_play_mode(string $mode, $value): array
             'show_artist' => (bool) ($value['show_artist'] ?? true),
         ];
     }
-    return ['fields' => $pick($value['fields'] ?? $defaults['fields'])];
+    return [
+        'fields' => $pick($value['fields'] ?? $defaults['fields']),
+        'expand_mashups' => (bool) ($value['expand_mashups'] ?? false),
+    ];
 }
 
 function load_play_mode_settings(int $userId): array

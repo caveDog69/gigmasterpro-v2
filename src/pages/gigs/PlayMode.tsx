@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, FileText, Guitar, List, Maximize, Minimize, Minus, Music2, Pause, Play, Plus, Settings, Timer, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, FileText, Guitar, List, Maximize, Minimize, Minus, Music2, Pause, Play, Plus, Settings, Timer, X } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import type { Gig, PlayModeSettings, PlaySong } from '../../lib/types';
 import { PLAY_FIELDS } from '../../lib/constants';
@@ -71,10 +71,25 @@ export default function PlayMode() {
   const [scrollSpeed, setScrollSpeed] = useState(3);
   const [metronome, setMetronome] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [expandedMashups, setExpandedMashups] = useState<Set<string>>(() => new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    api.get<PlayData>(`/gigs/${id}/play`).then((d) => { setData(d); document.title = `Play · ${d.gig.name}`; }).catch((e) => setError(errorMessage(e)));
+    api.get<PlayData>(`/gigs/${id}/play`).then((d) => {
+      setData(d);
+      document.title = `Play · ${d.gig.name}`;
+      if (d.settings.songs.expand_mashups) {
+        setExpandedMashups(
+          new Set(
+            d.songs
+              .filter((s) => s.is_mashup && (s.mashup_parts?.length ?? 0) > 0)
+              .map((s) => `${s.setlist_position}-${s.song_position}`),
+          ),
+        );
+      } else {
+        setExpandedMashups(new Set());
+      }
+    }).catch((e) => setError(errorMessage(e)));
   }, [id]);
   useEffect(() => localStorage.setItem(FONT_KEY, String(font)), [font]);
   useEffect(() => localStorage.setItem(MODE_KEY, mode), [mode]);
@@ -144,6 +159,19 @@ export default function PlayMode() {
 
   const { gig, settings } = data;
   const total = songs.reduce((s, x) => s + (x.duration || 0), 0);
+  const mashupRowKeys = songs
+    .filter((s) => s.is_mashup && (s.mashup_parts?.length ?? 0) > 0)
+    .map((s) => `${s.setlist_position}-${s.song_position}`);
+  const allMashupsExpanded = mashupRowKeys.length > 0 && mashupRowKeys.every((k) => expandedMashups.has(k));
+  const toggleMashup = (key: string) =>
+    setExpandedMashups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const toggleAllMashups = () =>
+    setExpandedMashups(allMashupsExpanded ? new Set() : new Set(mashupRowKeys));
 
   const body = (() => {
     if (!song) return '';
@@ -239,28 +267,79 @@ export default function PlayMode() {
                 </div>
               ))}
             </div>
+            {mashupRowKeys.length > 0 && (
+              <div className="mb-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={toggleAllMashups}
+                  className="btn-secondary btn-sm text-xs"
+                >
+                  {allMashupsExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                  {allMashupsExpanded ? 'Collapse mash ups' : 'Expand mash ups'}
+                </button>
+              </div>
+            )}
             <ol className="space-y-1">
               {songs.map((s, i) => {
                 const header = i === 0 || songs[i - 1]!.setlist_id !== s.setlist_id || songs[i - 1]!.setlist_position !== s.setlist_position;
+                const rowKey = `${s.setlist_position}-${s.song_position}`;
+                const hasParts = !!s.is_mashup && (s.mashup_parts?.length ?? 0) > 0;
+                const isExpanded = hasParts && expandedMashups.has(rowKey);
                 return (
-                  <li key={`${s.setlist_position}-${s.song_position}`}>
+                  <li key={rowKey}>
                     {header && <p className="mb-1 mt-4 text-xs font-semibold uppercase tracking-widest text-purple-300">{s.setlist_name}</p>}
-                    <button onClick={() => { setIndex(i); setMode('lyrics'); }} className={cx('flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left hover:bg-gray-900', i === index && 'bg-purple-600/15 ring-1 ring-purple-500/40')} style={{ fontSize: font }}>
-                      <span className="w-8 shrink-0 text-right text-gray-500">{i + 1}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="font-semibold">{s.title}</span>
-                        <span className="mt-0.5 flex flex-wrap gap-x-3 text-[0.7em] text-gray-400">
-                          {settings.songs.fields.map((f) => {
-                            const v = fieldValue(s, f, transposeMap[s.id] ?? 0);
-                            return v ? <span key={f} className={f === 'notes' ? 'text-purple-300' : ''}>{v}</span> : null;
-                          })}
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 gap-1 pt-1">
-                        {s.lyrics && <FileText className="h-4 w-4 text-gray-500" aria-label="Has lyrics" />}
-                        {s.chords && <Guitar className="h-4 w-4 text-gray-500" aria-label="Has chords" />}
-                      </span>
-                    </button>
+                    <div className={cx('rounded-lg', i === index && 'bg-purple-600/15 ring-1 ring-purple-500/40')}>
+                      <div className="flex items-start">
+                        <button onClick={() => { setIndex(i); setMode('lyrics'); }} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg px-3 py-2 text-left hover:bg-gray-900" style={{ fontSize: font }}>
+                          <span className="w-8 shrink-0 text-right text-gray-500">{i + 1}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold">{s.title}</span>
+                              {s.is_mashup && (
+                                <span className="rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-medium text-teal-300">Mash Up</span>
+                              )}
+                            </span>
+                            <span className="mt-0.5 flex flex-wrap gap-x-3 text-[0.7em] text-gray-400">
+                              {settings.songs.fields.map((f) => {
+                                const v = fieldValue(s, f, transposeMap[s.id] ?? 0);
+                                return v ? <span key={f} className={f === 'notes' ? 'text-purple-300' : ''}>{v}</span> : null;
+                              })}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 gap-1 pt-1">
+                            {s.lyrics && <FileText className="h-4 w-4 text-gray-500" aria-label="Has lyrics" />}
+                            {s.chords && <Guitar className="h-4 w-4 text-gray-500" aria-label="Has chords" />}
+                          </span>
+                        </button>
+                        {hasParts && (
+                          <button
+                            type="button"
+                            onClick={() => toggleMashup(rowKey)}
+                            className="mt-1.5 mr-1.5 shrink-0 rounded-md p-2 text-gray-400 hover:bg-gray-800 hover:text-white"
+                            aria-label={isExpanded ? `Collapse ${s.title} parts` : `Expand ${s.title} parts`}
+                            aria-expanded={isExpanded}
+                          >
+                            {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          </button>
+                        )}
+                      </div>
+                      {isExpanded && (
+                        <ol className="space-y-1 border-t border-gray-800/80 pb-2.5 pl-14 pr-4 pt-2 text-xs text-gray-300">
+                          {s.mashup_parts!.map((part, pIdx) => (
+                            <li key={`${rowKey}-${part.song_id}-${pIdx}`} className="flex flex-wrap items-baseline gap-1.5">
+                              <span className="tabular-nums text-gray-500">{pIdx + 1}.</span>
+                              {part.section && (
+                                <span className="rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-medium text-teal-300">
+                                  {part.section}
+                                </span>
+                              )}
+                              <span className="font-medium text-gray-100">{part.title}</span>
+                              {part.artist && <span className="text-gray-400">— {part.artist}</span>}
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -326,11 +405,19 @@ export default function PlayMode() {
           </div>
           <div>
             <p className="mb-2 font-semibold text-white">Musician mode</p>
-            <p className="label">Details under each song</p>
+            <Toggle
+              checked={!!settings.songs.expand_mashups}
+              onChange={(v) => {
+                setExpandedMashups(v ? new Set(mashupRowKeys) : new Set());
+                saveSettings({ ...settings, songs: { ...settings.songs, expand_mashups: v } });
+              }}
+              label="Expand mash ups by default"
+            />
+            <p className="label mt-3">Details under each song</p>
             <div className="flex flex-wrap gap-2">
               {PLAY_FIELDS.map((f) => {
                 const on = settings.songs.fields.includes(f.value);
-                return <button key={f.value} onClick={() => saveSettings({ ...settings, songs: { fields: on ? settings.songs.fields.filter((x) => x !== f.value) : [...settings.songs.fields, f.value] } })} className={cx('rounded-full px-3 py-1', on ? 'bg-purple-600 text-white' : 'bg-gray-800 text-gray-300')}>{f.label}</button>;
+                return <button key={f.value} onClick={() => saveSettings({ ...settings, songs: { ...settings.songs, fields: on ? settings.songs.fields.filter((x) => x !== f.value) : [...settings.songs.fields, f.value] } })} className={cx('rounded-full px-3 py-1', on ? 'bg-purple-600 text-white' : 'bg-gray-800 text-gray-300')}>{f.label}</button>;
               })}
             </div>
           </div>
